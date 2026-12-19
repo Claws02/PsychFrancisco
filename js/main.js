@@ -1,17 +1,36 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 import { AudioEngine } from './audio.js';
-import { CLUES, DEDUCTIONS, PINEAPPLES, SUSPECTS, REVEAL_STEPS } from './caseData.js';
-import { createCharacter, animateCharacter, createBlueberry } from './characters.js';
+import { EPISODES, selectedEpisodeId, rememberEpisode } from './episodes/index.js';
+import { createCharacter, animateCharacter, createBlueberry, resetPose } from './characters.js';
 import { buildSantaBarbaraWorld } from './world.js';
 import { MiniMapRenderer } from './minimap.js';
 import { createRenderer, applyQuality, watchContextLoss, installCrashHandler, watchVisibility } from './engine.js';
 import { loadSettings, saveSettings, isTouchDevice, haptic } from './settings.js';
-import { loadSave, writeSave, hasSave as saveExists, clearEpisode, emptySave } from './save.js';
+import { loadSave, writeSave, clearEpisode, emptySave } from './save.js';
 import { createInput } from './input.js';
 import { createMenus } from './menus.js';
-import { CAST } from './cast.js';
+import { CAST, castText } from './cast.js';
+import { createAtmosphere } from './atmosphere.js';
+import { createPostFX } from './postfx.js';
+import { createVision } from './vision.js';
+import { createSniffer } from './sniffer.js';
+import { createNotebook } from './notebook.js';
+import { createCorkboard } from './corkboard.js';
+import { createInterrogation } from './interrogation.js';
+import { createInteriors } from './interiors.js';
+import { createChallenges, DELIVERIES } from './challenges.js';
+import { createBanter } from './banter.js';
+import { createVehicle } from './vehicle.js';
+import { createRadio } from './radio.js';
+import { createCityLife } from './citylife.js';
+import { createMusic } from './music.js';
+import { createAmbience } from './ambience.js';
 
-const EPISODE_ID = 'ep1';
+// The case file to load: chosen in the title screen's filing cabinet (or ?ep=ep2), Episode 01 by default
+const EPISODE_ID = selectedEpisodeId();
+const EP = await import(`./episodes/${EPISODE_ID}.js`);
+const { META, CLUES, DEDUCTIONS, PINEAPPLES, SUSPECTS, REVEAL_STEPS, TIMELINE, TIMELINE_EVENTS, ECHOES, ECHO_BOAT, MICRO_CLUES, SCENTS, SCENT_TRAILS, BONUS_DEDUCTIONS, INTERROGATIONS, REVEAL_STAGE } = EP;
+const PINEAPPLE_TOTAL = 15; // 5 per episode, shown on the Psych office shelf
 // Escape data before it joins an HTML string (all text is ours today; this keeps it safe if that changes).
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const settings = loadSettings();
@@ -50,77 +69,12 @@ scene.add(sunLight);
 let quality = applyQuality(renderer, sunLight, settings.quality);
 
 // Build Santa Barbara World
-const world = buildSantaBarbaraWorld(scene, CLUES, PINEAPPLES);
+const world = buildSantaBarbaraWorld(scene, CLUES, PINEAPPLES, { quality: settings.quality });
 const audio = new AudioEngine();
 const minimap = new MiniMapRenderer(
   document.getElementById('minimapCanvas'),
   document.getElementById('fullMapCanvas')
 );
-
-// Time of Day Presets
-const TIME_MODES = [
-  {
-    name: 'AFTERNOON',
-    icon: '☀️',
-    sky: '#85c4d2',
-    fog: '#8bc7d4',
-    sunColor: '#fff2cf',
-    sunInt: 2.4,
-    sunPos: [-32, 42, 22],
-    hemiSky: '#eef9f7',
-    hemiGround: '#5f7b6e',
-    hemiInt: 1.55,
-    lampInt: 0,
-    headBeam: 0
-  },
-  {
-    name: 'SUNSET',
-    icon: '🌅',
-    sky: '#e6986e',
-    fog: '#df9c76',
-    sunColor: '#ffb16b',
-    sunInt: 2.2,
-    sunPos: [-55, 16, -24],
-    hemiSky: '#ffd9b3',
-    hemiGround: '#4e485c',
-    hemiInt: 1.2,
-    lampInt: 1.1,
-    headBeam: 1.8
-  },
-  {
-    name: 'TWILIGHT',
-    icon: '🌙',
-    sky: '#1c2f47',
-    fog: '#1e334c',
-    sunColor: '#90b4e8',
-    sunInt: 0.75,
-    sunPos: [25, 36, -20],
-    hemiSky: '#5878a3',
-    hemiGround: '#1a2530',
-    hemiInt: 0.75,
-    lampInt: 2.2,
-    headBeam: 4.5
-  }
-];
-let timeModeIdx = 0;
-
-function applyTimeOfDay() {
-  const t = TIME_MODES[timeModeIdx];
-  scene.background = new THREE.Color(t.sky);
-  scene.fog = new THREE.Fog(t.fog, 48, 155);
-  sunLight.color.set(t.sunColor);
-  sunLight.intensity = t.sunInt;
-  sunLight.position.set(...t.sunPos);
-  hemiLight.color.set(t.hemiSky);
-  hemiLight.groundColor.set(t.hemiGround);
-  hemiLight.intensity = t.hemiInt;
-  world.animated.lampLights.forEach((l) => {
-    l.pt.intensity = t.lampInt;
-    l.bulbMat.emissiveIntensity = t.lampInt > 0 ? 1.4 : 0.45;
-  });
-  car.userData.headBeam.intensity = t.headBeam;
-  document.getElementById('timeBtn').innerHTML = `${esc(t.icon)} <span id="timeLabel">${esc(t.name)}</span>`;
-}
 
 // ============================================
 // CHARACTERS, NPCs & THE BLUEBERRY
@@ -133,7 +87,7 @@ const shawnMesh = createCharacter({
   hair: '#3a2920',
   shoes: '#f0ece1'
 });
-shawnMesh.position.set(-4, 0, -14);
+shawnMesh.position.set(-4, 0, -26.6);
 scene.add(shawnMesh);
 
 const gusMesh = createCharacter({
@@ -144,7 +98,7 @@ const gusMesh = createCharacter({
   hair: '#1a1513',
   shoes: '#1a1a1a'
 });
-gusMesh.position.set(-6.5, 0, -14.5);
+gusMesh.position.set(-6.6, 0, -27.4);
 scene.add(gusMesh);
 
 const car = createBlueberry();
@@ -159,9 +113,10 @@ const NPCS = [
     name: CAST.vick.name,
     role: CAST.vick.role,
     avatar: CAST.vick.avatar,
-    x: 40.5,
-    z: -4.2,
-    rotY: -0.4,
+    room: 'sbpd',
+    x: 5.6,
+    z: 0.4,
+    rotY: -0.6,
     mesh: createCharacter({ shirt: '#f0f0f0', jacket: '#23364a', pants: '#1e2c3a', skin: '#e5b899', hair: '#d8b46a' })
   },
   {
@@ -169,9 +124,10 @@ const NPCS = [
     name: CAST.lassie.name,
     role: CAST.lassie.role,
     avatar: CAST.lassie.avatar,
-    x: 44.2,
-    z: -4.6,
-    rotY: -0.7,
+    room: 'sbpd',
+    x: -6.7,
+    z: 2.3,
+    rotY: 1.2,
     mesh: createCharacter({ shirt: '#eef2f5', jacket: '#2c3640', tie: '#8a2c2c', pants: '#252e36', skin: '#e0b090', hair: '#2a221d' })
   },
   {
@@ -179,50 +135,134 @@ const NPCS = [
     name: CAST.juliet.name,
     role: CAST.juliet.role,
     avatar: CAST.juliet.avatar,
-    x: 42.4,
-    z: -2.2,
-    rotY: -0.2,
+    room: 'sbpd',
+    x: 2.6,
+    z: 1.8,
+    rotY: -1.1,
     mesh: createCharacter({ shirt: '#f5dce0', jacket: '#3b4c5e', pants: '#273542', skin: '#e8bca0', hair: '#e2c06e' })
-  },
-  {
-    id: 'marina',
-    name: CAST.marina.name,
-    role: CAST.marina.role,
-    avatar: CAST.marina.avatar,
-    x: 2.5,
-    z: -46.5,
-    rotY: -0.4,
-    mesh: createCharacter({ shirt: '#d96b59', pants: '#2b3947', skin: '#d8a484', hair: '#4a2b20' })
-  },
-  {
-    id: 'sal',
-    name: CAST.sal.name,
-    role: CAST.sal.role,
-    avatar: CAST.sal.avatar,
-    x: -4.8,
-    z: -38.8,
-    rotY: 0.6,
-    mesh: createCharacter({ shirt: '#e6b84c', pants: '#2f4b5e', skin: '#c98e68', hair: '#c9c9c9', hat: '#2c4f63' })
-  },
-  {
-    id: 'victor',
-    name: CAST.victor.name,
-    role: CAST.victor.role,
-    avatar: CAST.victor.avatar,
-    x: -22.5,
-    z: -26.2,
-    rotY: 0.25,
-    mesh: createCharacter({ shirt: '#f5f5f5', jacket: '#2552a8', tie: '#f4c84a', pants: '#1e2736', skin: '#dfae8c', hair: '#4a433d' })
   }
 ];
-
-NPCS.forEach((n) => {
-  n.mesh.position.set(n.x, n.z < -33 && Math.abs(n.x) < 9 ? 0.2 : 0, n.z);
-  n.mesh.rotation.y = n.rotY;
-  scene.add(n.mesh);
+// This episode's suspects and witnesses (from the episode file)
+EP.NPCS.forEach((n) => {
+  const c = CAST[n.id];
+  NPCS.push({ id: n.id, name: c.name, role: c.role, avatar: c.avatar, x: n.x, z: n.z, rotY: n.rotY, room: n.room || null, mesh: createCharacter(n.look) });
 });
 
-applyTimeOfDay();
+// Interiors: Psych office, S.B.P.D. bullpen + interrogation room, Harbor Breeze Cafe (own scenes)
+const interiors = createInteriors({ quality: settings.quality });
+const roomOf = (id) => (id ? interiors.rooms[id] : null);
+
+NPCS.forEach((n) => {
+  n.room = n.room || null;
+  n.mesh.position.set(n.x, n.room ? 0 : world.heightAt(n.x, n.z), n.z);
+  n.mesh.rotation.y = n.rotY;
+  (n.room ? roomOf(n.room).scene : scene).add(n.mesh);
+});
+// A barista behind the cafe counter (set dressing)
+{
+  const barista = createCharacter({ shirt: '#ef765e', pants: '#2b3947', skin: '#c98e68', hair: '#2a1d17' });
+  barista.position.set(-1.0, 0, -2.9);
+  interiors.rooms.cafe.scene.add(barista);
+  interiors.rooms.cafe.barista = barista;
+}
+
+// Time of day (sky, sun/moon, fog, ocean, lamps, windows, headlights) and post-processing
+const atmosphere = createAtmosphere({ scene, renderer, sunLight, hemiLight, sky: world.sky, ocean: world.ocean, world, car });
+const postfx = createPostFX(renderer, scene, camera);
+postfx.configure(quality);
+
+// Shawn's Vision, Gus's Sniffer and the Case Notebook (phase 3)
+const notebook = createNotebook({
+  data: { events: TIMELINE_EVENTS, timeline: TIMELINE, clues: CLUES, trails: SCENT_TRAILS, scents: SCENTS },
+  onClose: () => document.getElementById('visionOverlay').classList.add('hidden')
+});
+const vision = createVision({
+  scene,
+  camera,
+  renderer,
+  postfx,
+  audio,
+  settings,
+  data: { echoes: ECHOES, boat: ECHO_BOAT, microClues: MICRO_CLUES, timeline: TIMELINE, events: TIMELINE_EVENTS, groundAt: world.heightAt },
+  onInspect: (hit) => {
+    if (hit.kind === 'micro') {
+      const m = hit.ref;
+      state.microFound.add(m.id);
+      showToast(`📸 SNAPPED · ${m.name.toUpperCase()}`);
+      haptic(settings, 15);
+      openDialogue({ speaker: CAST.shawn.short, role: CAST.shawn.role, avatar: CAST.shawn.avatar, text: m.fact });
+      saveGame();
+    } else if (hit.kind === 'clue') {
+      const c = CLUES.find((x) => x.id === hit.id);
+      if (!c) return;
+      if (state.foundClues.has(c.id)) {
+        vision.queueSnap(hit.clientX, hit.clientY, c.name, { kind: 'clue', id: c.id, fact: c.fact });
+        audio.playCamera();
+        showToast(`📸 RE-SHOT · ${c.name.toUpperCase()}`);
+      } else showToast('That one needs a closer look. Walk up and press E.');
+    }
+  }
+});
+const sniffer = createSniffer({ scene, data: { trails: SCENT_TRAILS, scents: SCENTS, groundAt: world.heightAt } });
+
+// Blueberry time trials + smoothie deliveries, and partner banter
+const challenges = createChallenges({
+  scene,
+  audio,
+  settings,
+  groundAt: world.heightAt,
+  onToast: (m) => showToast(m),
+  onFinish: (r) => {
+    audio.playClueFound();
+    const rank = r.place === 0 ? 'New best time!' : r.place > 0 ? `That’s #${r.place + 1} on your best times.` : '';
+    const text =
+      r.kind === 'delivery' && !r.onTime
+        ? `${r.time}. It’s basically soup now, {shawn}. They still tipped us a dollar.`
+        : `${r.name}: ${r.time}. ${rank}${r.best ? ` Best: ${r.best}.` : ''}`;
+    openDialogue({ speaker: CAST.gus.short, role: CAST.gus.role, avatar: CAST.gus.avatar, text: castText(text) });
+  }
+});
+const banter = createBanter({ settings });
+const vehicle = createVehicle({ scene, car, quality: settings.quality, settings, groundAt: world.heightAt, isBlocked: (x, z, r) => world.isBlocked(x, z, r) });
+const radio = createRadio(audio);
+const city = createCityLife({ scene, quality: settings.quality, settings, groundAt: world.heightAt });
+// Adaptive score + ambience; the score starts once audio is unlocked by the first tap or key
+const music = createMusic(audio);
+const ambience = createAmbience(audio);
+audio.onReady = () => music.start();
+if (audio.ctx) music.start();
+// Which mood the score should be in right now
+function musicMood() {
+  if (!state.started) return 'title';
+  if (state.cinematic || !document.getElementById('revealOverlay').classList.contains('hidden')) return 'reveal';
+  if (interrogation.isOpen) return 'interrogation';
+  if (state.visionActive || state.snifferActive || ['boardOverlay', 'visionOverlay'].some((id) => !document.getElementById(id).classList.contains('hidden'))) return 'focus';
+  if (state.driving) return 'cruise';
+  return 'explore';
+}
+// clue props are tappable in Vision too (a quick photo of something you already found)
+CLUES.forEach((c) => {
+  const entry = world.animated.clueProps.get(c.id);
+  if (entry) entry.group.userData.clueId = c.id;
+});
+
+// World point -> screen point (for Polaroids of clues found with E)
+const _proj = new THREE.Vector3();
+function toScreen(x, y, z) {
+  _proj.set(x, y, z).project(camera);
+  return { x: (_proj.x * 0.5 + 0.5) * window.innerWidth, y: (-_proj.y * 0.5 + 0.5) * window.innerHeight, onScreen: _proj.z < 1 && Math.abs(_proj.x) < 1.1 && Math.abs(_proj.y) < 1.1 };
+}
+
+function updateTimeLabel() {
+  const p = atmosphere.periodName();
+  const btn = document.getElementById('timeBtn');
+  const label = `${p.icon} ${atmosphere.clockLabel()}`;
+  if (btn.dataset.label !== label) {
+    btn.dataset.label = label;
+    btn.textContent = label;
+    btn.title = `${p.name} · press T to skip ahead`;
+  }
+}
 
 // ============================================
 // PARTICLE SYSTEM (Dust, Sparkles, Confetti)
@@ -272,6 +312,13 @@ function updateParticles(dt) {
 const state = {
   started: false,
   paused: false,
+  inside: null, // id of the room the player is in, or null outdoors
+  door: null, // active door fade { phase, t, target }
+  microFound: new Set(),
+  bonusSolved: new Set(),
+  liesCaught: new Set(),
+  wrongPresents: 0,
+  cinematic: null, // { pos: Vector3, look: Vector3 } camera override for the reveal
   activeChar: 'shawn', // 'shawn' | 'gus'
   driving: false,
   carSpeed: 0,
@@ -301,11 +348,18 @@ function saveGame() {
   save.episodes[EPISODE_ID] = {
     foundClues: [...state.foundClues],
     solvedDeductions: [...state.solvedDeductions],
-    caseSolved: state.caseSolved
+    caseSolved: state.caseSolved,
+    microFound: [...state.microFound],
+    notebook: notebook.toJSON(),
+    bonusSolved: [...state.bonusSolved],
+    liesCaught: [...state.liesCaught],
+    wrongPresents: state.wrongPresents,
+    board: corkboard.toJSON(),
+    timeHour: atmosphere.state.hour,
+    rank: state.rank || null
   };
   save.global.pineapples = [...state.foundPineapples];
   save.global.activeChar = state.activeChar;
-  save.global.timeModeIdx = timeModeIdx;
   writeSave(save);
 }
 
@@ -316,12 +370,27 @@ function loadGame() {
   state.foundClues = new Set((ep.foundClues || []).filter((id) => CLUES.some((c) => c.id === id)));
   state.solvedDeductions = new Set((ep.solvedDeductions || []).filter((id) => DEDUCTIONS.some((d) => d.id === id)));
   state.caseSolved = !!ep.caseSolved;
-  state.foundPineapples = new Set(save.global.pineapples.filter((id) => PINEAPPLES.some((p) => p.id === id)));
+  state.rank = typeof ep.rank === 'string' ? ep.rank : null;
+  state.microFound = new Set((ep.microFound || []).filter((id) => MICRO_CLUES.some((m) => m.id === id)));
+  vision.setFound([...state.microFound]);
+  notebook.load(ep.notebook);
+  sniffer.setFollowed([...notebook.nb.trails]);
+  state.bonusSolved = new Set((ep.bonusSolved || []).filter((id) => BONUS_DEDUCTIONS.some((d) => d.id === id)));
+  const allStatements = Object.values(INTERROGATIONS).flatMap((x) => x.statements.map((st) => st.id));
+  state.liesCaught = new Set((ep.liesCaught || []).filter((id) => allStatements.includes(id)));
+  state.wrongPresents = Number.isInteger(ep.wrongPresents) ? Math.max(0, ep.wrongPresents) : 0;
+  interrogation.setCaught([...state.liesCaught]);
+  corkboard.load(ep.board);
+  state.foundPineapples = new Set(save.global.pineapples);
   state.activeChar = save.global.activeChar;
-  timeModeIdx = ((save.global.timeModeIdx % TIME_MODES.length) + TIME_MODES.length) % TIME_MODES.length;
+  if (typeof ep.timeHour === 'number') atmosphere.setHour(ep.timeHour);
   syncWorldCollectibles();
-  applyTimeOfDay();
   return true;
+}
+
+// Pineapples found in this episode (the set holds every episode's finds for the shelf)
+function epPineapples() {
+  return PINEAPPLES.filter((p) => state.foundPineapples.has(p.id)).length;
 }
 
 function syncWorldCollectibles() {
@@ -381,7 +450,7 @@ function updateCharacterUI() {
 function updateHUD() {
   const clueCount = state.foundClues.size;
   const dedCount = state.solvedDeductions.size;
-  const pineCount = state.foundPineapples.size;
+  const pineCount = epPineapples();
 
   document.getElementById('progressText').textContent = `${clueCount} / ${CLUES.length} clues`;
   document.getElementById('deductionText').textContent = `${dedCount} / ${DEDUCTIONS.length} deductions`;
@@ -423,7 +492,15 @@ function updateHUD() {
 }
 
 function updateDistrictTag(pos) {
+  if (state.inside) {
+    document.getElementById('districtTag').textContent = roomOf(state.inside).name.toUpperCase();
+    return;
+  }
   let district = 'DOWNTOWN SANTA BARBARA';
+  if (Math.hypot(pos.x - 88, pos.z - 2) < 16) district = 'LIGHTHOUSE OVERLOOK';
+  else if (pos.x < -62 && pos.z < -33) district = 'SANTA BARBARA MARINA';
+  else if (pos.x < -40 && pos.z < -27) district = 'WEST BEACH';
+  else
   if (pos.z < -34 && Math.abs(pos.x) < 10) district = 'STEARNS WHARF PIER';
   else if (pos.z < -28 && pos.x < -14 && pos.x > -34) district = 'HARBOR BREEZE CAFE';
   else if (pos.z < -28) district = 'SANTA BARBARA BEACH';
@@ -473,107 +550,183 @@ function nextDialogue() {
 }
 
 // ============================================
-// EVIDENCE CORKBOARD (B) & PSYCHIC REVEAL
+// EVIDENCE CORKBOARD (B)
 // ============================================
-function renderBoard() {
-  const cluesEl = document.getElementById('boardCluesList');
-  cluesEl.innerHTML = '';
+const cardIdOfClue = (id) => `clue:${id}`;
+const CORE = DEDUCTIONS.map((d) => ({ ...d, cards: d.pair.map(cardIdOfClue) }));
+const BONUS = BONUS_DEDUCTIONS.map((d) => ({ ...d, cards: d.pair, bonus: true }));
+const sameCards = (d, a, b) => (d.cards[0] === a && d.cards[1] === b) || (d.cards[0] === b && d.cards[1] === a);
+const photoOf = (id) => (notebook.nb.photos.find((p) => p.id === id) || {}).img || '';
 
-  CLUES.forEach((c) => {
-    const unlocked = state.foundClues.has(c.id);
-    const selected = state.selectedBoardClues.includes(c.id);
-    const btn = document.createElement('button');
-    btn.className = `clue-card${unlocked ? '' : ' locked'}${selected ? ' selected' : ''}`;
-    btn.disabled = !unlocked;
-    btn.innerHTML = unlocked
-      ? `<div class="clue-loc">${esc(c.location)}</div><div class="clue-name">${esc(c.name)}</div><div class="clue-fact">${esc(c.fact)}</div>`
-      : `<div class="clue-loc">${esc(c.location)}</div><div class="clue-name">??? UNDISCOVERED CLUE</div><div class="clue-fact">Explore this area with Shawn’s Vision or Gus’s Super Sniffer.</div>`;
-    if (unlocked) {
-      btn.onclick = () => {
-        audio.playClick();
-        const idx = state.selectedBoardClues.indexOf(c.id);
-        if (idx >= 0) state.selectedBoardClues.splice(idx, 1);
-        else {
-          if (state.selectedBoardClues.length >= 2) state.selectedBoardClues.shift();
-          state.selectedBoardClues.push(c.id);
-        }
-        renderBoard();
-      };
-    }
-    cluesEl.appendChild(btn);
-  });
-
-  const pairInfo = document.getElementById('selectedPairInfo');
-  const linkBtn = document.getElementById('btnLinkClues');
-  if (state.selectedBoardClues.length === 0) {
-    pairInfo.textContent = 'Select two related clues to connect a red-string theory…';
-    linkBtn.disabled = true;
-  } else if (state.selectedBoardClues.length === 1) {
-    const c1 = CLUES.find((c) => c.id === state.selectedBoardClues[0]);
-    pairInfo.textContent = `Selected: ${c1.name} — pick one more clue.`;
-    linkBtn.disabled = true;
-  } else {
-    const c1 = CLUES.find((c) => c.id === state.selectedBoardClues[0]);
-    const c2 = CLUES.find((c) => c.id === state.selectedBoardClues[1]);
-    pairInfo.textContent = `Link "${c1.name}" + "${c2.name}"?`;
-    linkBtn.disabled = false;
+// Everything you've uncovered, as cards (used by the corkboard and the interrogation evidence picker)
+function evidenceCards({ withSuspects = false } = {}) {
+  const out = [];
+  if (withSuspects) {
+    META.suspects.forEach((id) => out.push({ id: `suspect:${id}`, kind: 'suspect', title: CAST[id].name, sub: CAST[id].role, avatar: CAST[id].avatar }));
   }
-
-  // Deductions list
-  const dedEl = document.getElementById('deductionsList');
-  dedEl.innerHTML = '';
-  DEDUCTIONS.forEach((d) => {
-    const solved = state.solvedDeductions.has(d.id);
-    const div = document.createElement('div');
-    div.className = `deduction-item${solved ? ' solved' : ''}`;
-    div.innerHTML = solved
-      ? `<strong>✓ ${esc(d.title)}</strong><p>${esc(d.summary)}</p>`
-      : `<strong>○ ${esc(d.title)} (LOCKED)</strong><p>Connect two matching pieces of evidence to prove this theory.</p>`;
-    dedEl.appendChild(div);
+  CLUES.filter((c) => state.foundClues.has(c.id)).forEach((c) => out.push({ id: cardIdOfClue(c.id), kind: 'clue', title: c.name, sub: c.location, img: photoOf(c.id) }));
+  MICRO_CLUES.filter((m) => state.microFound.has(m.id)).forEach((m) => out.push({ id: `micro:${m.id}`, kind: 'micro', title: m.name, img: photoOf(m.id) }));
+  TIMELINE_EVENTS.forEach((ev, i) => {
+    if (!notebook.nb.learnedEvents.has(i)) return;
+    out.push({ id: `event:${i}`, kind: 'event', title: vision.clockLabel(ev.t).replace(/:\d\d (AM|PM)$/, ' $1'), sub: ev.label });
   });
-
-  // Suspects list
-  const suspEl = document.getElementById('suspectsList');
-  suspEl.innerHTML = SUSPECTS.map((s) => `<div><b>${esc(s.name)}</b> — ${esc(s.status)}</div>`).join('');
-
-  document.getElementById('boardStat').textContent = `${state.solvedDeductions.size} / ${DEDUCTIONS.length} Deductions Solved`;
-  const revealBtn = document.getElementById('btnStartReveal');
-  revealBtn.classList.toggle('hidden', state.solvedDeductions.size < DEDUCTIONS.length || state.caseSolved);
+  SCENT_TRAILS.filter((t) => notebook.nb.trails.has(t.id)).forEach((t) => out.push({ id: `trail:${t.id}`, kind: 'trail', title: SCENTS[t.scent].label, sub: `led to ${t.endLabel}`, dot: SCENTS[t.scent].color }));
+  return out;
 }
 
-function tryConnectClues() {
-  if (state.selectedBoardClues.length !== 2) return;
-  const [a, b] = state.selectedBoardClues;
-  const match = DEDUCTIONS.find(
-    (d) => (d.pair[0] === a && d.pair[1] === b) || (d.pair[0] === b && d.pair[1] === a)
-  );
-  if (match) {
-    if (state.solvedDeductions.has(match.id)) {
-      showToast('Already connected that theory!');
-    } else {
-      state.solvedDeductions.add(match.id);
-      audio.playDeductionSolved();
-      showToast(`RED STRING DEDUCTION · ${match.title}`);
-      saveGame();
+const corkboard = createCorkboard({
+  root: document.getElementById('corkboard'),
+  onConnect: (a, b) => {
+    const core = CORE.find((d) => sameCards(d, a, b));
+    const bonus = BONUS.find((d) => sameCards(d, a, b));
+    const hit = core || bonus;
+    if (!hit) {
+      audio.playError();
+      showToast('Gus: “Those two don’t connect, Shawn.” Try another pair.');
+      return null;
     }
-    state.selectedBoardClues = [];
-    renderBoard();
-    updateHUD();
-  } else {
-    audio.playError();
-    showToast('Hmm, Gus says those two clues don’t connect directly. Try another pair!');
-    state.selectedBoardClues = [];
-    renderBoard();
+    const set = core ? state.solvedDeductions : state.bonusSolved;
+    if (!set.has(hit.id)) {
+      set.add(hit.id);
+      audio.playSting ? audio.playSting('deduction') : audio.playDeductionSolved();
+      haptic(settings, 30);
+      showToast(`🧵 RED STRING · ${hit.title}${hit.bonus ? ' (BONUS)' : ''}`);
+      saveGame();
+      updateHUD();
+      renderBoardSide();
+    }
+    return hit;
+  },
+  onSelect: (card) => {
+    document.getElementById('corkHint').textContent = card ? `“${card.title}” picked. Tap a second card to connect it.` : 'Drag a card onto another to test a theory, or tap two cards.';
   }
+});
+document.getElementById('corkZoomIn').onclick = () => corkboard.zoom(1.2);
+document.getElementById('corkZoomOut').onclick = () => corkboard.zoom(1 / 1.2);
+document.getElementById('corkFit').onclick = () => corkboard.fit();
+
+function renderBoardSide() {
+  const dedEl = document.getElementById('deductionsList');
+  dedEl.innerHTML = '';
+  [...CORE, ...BONUS].forEach((d) => {
+    const solved = d.bonus ? state.bonusSolved.has(d.id) : state.solvedDeductions.has(d.id);
+    const div = document.createElement('div');
+    div.className = `deduction-item${solved ? ' solved' : ''}${d.bonus ? ' bonus' : ''}`;
+    const strong = document.createElement('strong');
+    strong.textContent = `${solved ? '✓' : '○'} ${d.title}${d.bonus ? ' · BONUS' : ''}`;
+    const p = document.createElement('p');
+    p.textContent = solved ? d.summary : d.bonus ? 'Optional: raises your detective rank.' : 'Connect two matching cards with red string.';
+    div.append(strong, p);
+    dedEl.appendChild(div);
+  });
+  document.getElementById('boardStat').textContent = `${state.solvedDeductions.size} / ${DEDUCTIONS.length} core · ${state.bonusSolved.size} bonus`;
+  document.getElementById('btnStartReveal').classList.toggle('hidden', !(state.solvedDeductions.size === DEDUCTIONS.length && !state.caseSolved));
+}
+
+function renderBoard() {
+  corkboard.setCards(evidenceCards({ withSuspects: true }));
+  const solved = [...CORE.filter((d) => state.solvedDeductions.has(d.id)), ...BONUS.filter((d) => state.bonusSolved.has(d.id))];
+  corkboard.setSolved(solved.map((d) => ({ a: d.cards[0], b: d.cards[1], deduction: d })));
+  corkboard.render();
+  renderBoardSide();
+}
+
+// ============================================
+// INTERROGATIONS
+// ============================================
+const interrogation = createInterrogation({
+  scene,
+  camera,
+  audio,
+  settings,
+  getEvidence: () => evidenceCards(),
+  getActiveChar: () => state.activeChar,
+  getHero: () => (state.driving ? null : getActiveActor()),
+  onCaught: (statement) => {
+    state.liesCaught.add(statement.id);
+    haptic(settings, 40);
+    showToast(`🎯 LIE CAUGHT · ${statement.id.startsWith('v_') ? 'Victor' : statement.id.startsWith('m_') ? 'Marina' : 'Sal'} cracked`);
+    saveGame();
+  },
+  onWrong: () => {
+    state.wrongPresents++;
+    saveGame();
+  },
+  onEnd: (r) => {
+    returnBorrowed();
+    if (r.reason === 'clammed') showToast('They clammed up. Find more evidence and try again.');
+    updateHUD();
+  }
+});
+
+// ============================================
+// PSYCHIC REVEAL (theatrical, with camera cuts) + DETECTIVE RANK
+// ============================================
+const _cinePos = new THREE.Vector3();
+const _cineLook = new THREE.Vector3();
+function cutTo(shotIndex) {
+  const sh = REVEAL_STAGE.shots[shotIndex % REVEAL_STAGE.shots.length];
+  _cinePos.set(...sh.pos);
+  _cineLook.set(...sh.look);
+  state.cinematic = { pos: _cinePos, look: _cineLook, snap: !settings.reduceMotion };
+}
+
+function placeMesh(mesh, [x, z, yaw]) {
+  mesh.position.set(x, 0, z);
+  mesh.rotation.y = yaw;
+  resetPose(mesh);
+}
+// The reveal plays in the S.B.P.D. bullpen: step inside (no fade), bring Victor in, place everyone.
+function stageReveal() {
+  if (state.driving) {
+    state.driving = false;
+    state.carSpeed = 0;
+    audio.stopEngine();
+    shawnMesh.visible = gusMesh.visible = true;
+  }
+  moveInside(REVEAL_STAGE.room);
+  const room = roomOf(REVEAL_STAGE.room);
+  const C = REVEAL_STAGE.cast;
+  placeMesh(shawnMesh, C.shawn);
+  placeMesh(gusMesh, C.gus);
+  NPCS.forEach((n) => {
+    const spot = n.id === META.culprit ? C.culprit : C[n.id];
+    if (!spot) return;
+    if (!n.room) borrowNpc(n, room);
+    placeMesh(n.mesh, spot);
+  });
+}
+// Put the officers back at their desks and Victor back outside once the reveal is over.
+function unstageReveal() {
+  NPCS.forEach((n) => {
+    if (n.room) placeMesh(n.mesh, [n.x, n.z, n.rotY]);
+  });
+  returnBorrowed();
+}
+
+function psychicPose(on) {
+  const u = shawnMesh.userData;
+  if (!u || !u.rightArm) return;
+  u.rightArm.rotation.x = on ? -2.6 : 0;
+  u.rightArm.rotation.z = on ? 0.5 : 0;
 }
 
 function startPsychicReveal() {
   closeAllModals();
+  if (challenges.active) challenges.cancel('Challenge paused for the big reveal.');
+  banter.hide();
+  vision.deactivate();
+  sniffer.setActive(false);
+  state.visionActive = state.snifferActive = false;
+  stageReveal();
   state.revealStep = 0;
   state.revealMistakes = 0;
+  cutTo(0);
+  audio.playSting ? audio.playSting('reveal') : audio.playVisionToggle(true, false);
   renderRevealStep();
   document.getElementById('revealOverlay').classList.remove('hidden');
-  audio.playVisionToggle(true, false);
+  document.body.classList.add('in-reveal');
+  setTimeout(() => state.revealStep === 0 && cutTo(1), settings.reduceMotion ? 0 : 1300);
 }
 
 function renderRevealStep() {
@@ -584,7 +737,7 @@ function renderRevealStep() {
   const fb = document.getElementById('revealFeedback');
   fb.classList.add('hidden');
   fb.classList.remove('good');
-
+  psychicPose(false);
   const choicesEl = document.getElementById('revealChoices');
   choicesEl.innerHTML = '';
   step.choices.forEach((ch) => {
@@ -596,13 +749,18 @@ function renderRevealStep() {
       fb.classList.remove('hidden');
       if (ch.correct) {
         fb.classList.add('good');
-        audio.playDeductionSolved();
+        cutTo(2); // Shawn, hand to temple
+        psychicPose(true);
+        postfx.fx.flash = settings.reduceMotion ? 0 : 0.5;
+        audio.playSting ? audio.playSting('caught') : audio.playDeductionSolved();
         choicesEl.querySelectorAll('button').forEach((b) => (b.disabled = true));
         setTimeout(() => {
           state.revealStep++;
           if (state.revealStep >= REVEAL_STEPS.length) {
-            finishCase();
+            cutTo(3);
+            setTimeout(finishCase, settings.reduceMotion ? 200 : 1400);
           } else {
+            cutTo(state.revealStep % 2 ? 1 : 0);
             renderRevealStep();
           }
         }, 2100);
@@ -615,8 +773,23 @@ function renderRevealStep() {
   });
 }
 
+// Detective rank: evidence thoroughness 40%, interrogation accuracy 30%, reveal accuracy 20%, pineapples 10%.
+function computeRank(r) {
+  const thorough = (r.clues / r.cluesTotal) * 0.4 + (r.micro / r.microTotal) * 0.2 + (r.events / r.eventsTotal) * 0.15 + (r.trails / r.trailsTotal) * 0.1 + (r.bonus / r.bonusTotal) * 0.15;
+  const interro = r.liesTotal ? Math.max(0, r.lies / r.liesTotal - r.wrong * 0.06) : 1;
+  const reveal = Math.max(0, 1 - r.mistakes * 0.25);
+  const pine = r.pineapples / r.pineTotal;
+  const score = Math.round((thorough * 0.4 + interro * 0.3 + reveal * 0.2 + pine * 0.1) * 100);
+  const rank = score >= 95 ? 'S+' : score >= 85 ? 'S' : score >= 72 ? 'A' : score >= 58 ? 'B' : 'C';
+  return { score, rank, parts: { thorough, interro, reveal, pine } };
+}
+
 function finishCase() {
+  unstageReveal();
   document.getElementById('revealOverlay').classList.add('hidden');
+  document.body.classList.remove('in-reveal');
+  state.cinematic = null;
+  psychicPose(false);
   state.caseSolved = true;
   saveGame();
   updateHUD();
@@ -624,48 +797,239 @@ function finishCase() {
   spawnBurst(getActiveActor().position, '#f4c84a', 40, 7);
   spawnBurst(getActiveActor().position, '#4fd1be', 30, 6);
 
-  const accuracy = Math.max(40, Math.round((3 / (3 + state.revealMistakes)) * 100));
-  const grade = state.revealMistakes === 0 && state.foundPineapples.size >= 3 ? 'S+' : state.revealMistakes === 0 ? 'S' : state.revealMistakes <= 1 ? 'A' : 'B';
+  const liesTotal = Object.values(INTERROGATIONS).reduce((n, x) => n + x.statements.filter((st) => st.lie).length, 0);
+  const res = computeRank({
+    clues: state.foundClues.size, cluesTotal: CLUES.length,
+    micro: state.microFound.size, microTotal: MICRO_CLUES.length,
+    events: notebook.nb.learnedEvents.size, eventsTotal: TIMELINE_EVENTS.length,
+    trails: notebook.nb.trails.size, trailsTotal: SCENT_TRAILS.length,
+    bonus: state.bonusSolved.size, bonusTotal: BONUS_DEDUCTIONS.length,
+    lies: state.liesCaught.size, liesTotal, wrong: state.wrongPresents,
+    mistakes: state.revealMistakes,
+    pineapples: epPineapples(), pineTotal: PINEAPPLES.length
+  });
 
-  document.getElementById('vGrade').textContent = grade;
+  document.getElementById('vGrade').textContent = res.rank;
+  state.rank = res.rank;
+  saveGame();
   document.getElementById('vClues').textContent = `${state.foundClues.size} / ${CLUES.length}`;
-  document.getElementById('vPineapples').textContent = `${state.foundPineapples.size} / ${PINEAPPLES.length}`;
-  document.getElementById('vAccuracy').textContent = `${accuracy}%`;
+  document.getElementById('vPineapples').textContent = `${epPineapples()} / ${PINEAPPLES.length}`;
+  document.getElementById('vAccuracy').textContent = `${state.liesCaught.size} / ${liesTotal}`;
   document.getElementById('victorySummary').textContent =
-    'Victor Sterling is in S.B.P.D. custody, the emerald necklace was recovered from Marina Slip #4B, and Lassiter had to admit—quietly—that Psych got it right again.';
-
+    `${META.victory} Detective score ${res.score}/100.`;
+  const bd = document.getElementById('rankBreakdown');
+  bd.innerHTML = '';
+  [
+    ['Evidence thoroughness', res.parts.thorough, '40%'],
+    ['Interrogation accuracy', res.parts.interro, '30%'],
+    ['Reveal accuracy', res.parts.reveal, '20%'],
+    ['Golden pineapples', res.parts.pine, '10%']
+  ].forEach(([label, v, w]) => {
+    const row = document.createElement('div');
+    row.className = 'rank-row';
+    const l = document.createElement('span');
+    l.textContent = `${label} (${w})`;
+    const bar = document.createElement('div');
+    bar.className = 'rank-bar';
+    const fill = document.createElement('i');
+    fill.style.width = `${Math.round(v * 100)}%`;
+    bar.appendChild(fill);
+    const n = document.createElement('b');
+    n.textContent = `${Math.round(v * 100)}%`;
+    row.append(l, bar, n);
+    bd.appendChild(row);
+  });
   document.getElementById('victoryOverlay').classList.remove('hidden');
 }
 
 // ============================================
-// MEMORY LOG OVERLAY (R)
+// CASE NOTEBOOK (R)
 // ============================================
 function renderMemoryLog() {
-  const c = CLUES[state.memoryIndex];
-  const unlocked = state.foundClues.has(c.id);
-  document.getElementById('visionStage').textContent = `SHAWN'S RECALL · 0${state.memoryIndex + 1}`;
-  document.getElementById('visionLocation').textContent = c.location;
-  document.getElementById('visionHeadline').textContent = unlocked ? c.headline : 'Unexamined Lead';
-  document.getElementById('visionDescription').textContent = unlocked
-    ? c.desc
-    : 'Track down this micro-clue in Santa Barbara using Shawn’s 3D Vision (V) or Gus’s Super Sniffer (V).';
-  document.getElementById('visionClue').textContent = unlocked
-    ? c.fact
-    : `Hint: Search around ${c.location}.`;
-
-  const gusEl = document.getElementById('visionGusNote');
-  if (unlocked) {
-    gusEl.textContent = c.gusInsight;
-    gusEl.classList.remove('hidden');
-  } else {
-    gusEl.classList.add('hidden');
-  }
-  document.getElementById('visionCount').textContent = `${state.memoryIndex + 1} / ${CLUES.length}`;
+  notebook.render();
 }
 
 // ============================================
 // INTERACTIONS
 // ============================================
+// Collision and ground height for wherever the player is (outdoors or inside a room)
+function blocked(x, z, r) {
+  const room = roomOf(state.inside);
+  return room ? room.isBlocked(x, z, r) : world.isBlocked(x, z, r);
+}
+function groundY(x, z) {
+  return state.inside ? 0 : world.heightAt(x, z);
+}
+
+// ============================================
+// DOORS & INTERIORS
+// ============================================
+// Move the pair into a room (no fade). Used by the door fade and by the reveal.
+function moveInside(id) {
+  const room = roomOf(id);
+  if (!room) return;
+  state.inside = id;
+  vision.deactivate();
+  sniffer.setActive(false);
+  state.visionActive = state.snifferActive = false;
+  const a = getActiveActor();
+  const b = getPartnerActor();
+  room.scene.add(shawnMesh, gusMesh);
+  a.position.set(room.spawn.x, 0, room.spawn.z);
+  a.rotation.y = room.spawn.yaw;
+  b.position.set(room.spawn.x + 1.3, 0, room.spawn.z - 0.3);
+  b.rotation.y = room.spawn.yaw;
+  resetPose(a);
+  resetPose(b);
+  state.camYaw = room.spawn.yaw + Math.PI;
+  state.camPitch = 0.3;
+  camera.fov = 68; // a wider lens indoors, where the camera can't back away
+  camera.updateProjectionMatrix();
+  if (room.setShelf) room.setShelf(state.foundPineapples.size);
+  postfx.setScene(room.scene);
+  camera.position.set(room.spawn.x, 2.4, room.spawn.z + 2);
+}
+
+function moveOutside() {
+  if (!state.inside) return;
+  const door = interiors.doors.find((d) => d.room === state.inside);
+  unstageReveal();
+  state.inside = null;
+  scene.add(shawnMesh, gusMesh);
+  const to = door ? door.exitTo : { x: 0, z: -26, yaw: 0 };
+  const a = getActiveActor();
+  const b = getPartnerActor();
+  a.position.set(to.x, world.heightAt(to.x, to.z), to.z);
+  a.rotation.y = to.yaw;
+  b.position.set(to.x - 1.1, 0, to.z + 0.4);
+  b.rotation.y = to.yaw;
+  state.camYaw = to.yaw + Math.PI;
+  postfx.setScene(scene);
+  camera.fov = 54;
+  camera.updateProjectionMatrix();
+  camera.position.set(to.x, 3.5, to.z - 5);
+}
+
+// Door fade: darken, swap scenes at full black, then fade back in. Driven by the game loop.
+function startDoor(target) {
+  if (state.door || state.driving) return;
+  audio.playClick();
+  state.door = { phase: 'out', t: 0, target };
+  document.getElementById('doorFade').classList.add('on');
+}
+function updateDoor(dt) {
+  const d = state.door;
+  if (!d) return;
+  const half = settings.reduceMotion ? 0.12 : 0.32;
+  d.t += Math.max(dt, 1 / 60); // at least one 60 Hz step per frame, so a stalled clock can't trap the player
+  if (d.phase === 'out' && d.t >= half) {
+    if (d.target) moveInside(d.target);
+    else moveOutside();
+    d.phase = 'in';
+    d.t = 0;
+    document.getElementById('doorFade').classList.remove('on');
+    if (state.inside) showToast(`📍 ${roomOf(state.inside).name}`);
+  } else if (d.phase === 'in' && d.t >= half) {
+    state.door = null;
+  }
+}
+
+// A small chooser (used by the interrogation room)
+function openChoice({ eyebrow, title, options }) {
+  document.getElementById('choiceEyebrow').textContent = eyebrow;
+  document.getElementById('choiceTitle').textContent = title;
+  const list = document.getElementById('choiceList');
+  list.textContent = '';
+  options.forEach((o) => {
+    const b = document.createElement('button');
+    b.className = 'btn-secondary-lg';
+    b.textContent = o.label;
+    b.addEventListener('click', () => {
+      document.getElementById('choiceOverlay').classList.add('hidden');
+      o.onPick();
+    });
+    list.appendChild(b);
+  });
+  document.getElementById('choiceOverlay').classList.remove('hidden');
+  const first = list.querySelector('button');
+  if (first) first.focus();
+}
+
+// Suspects live outdoors; the interrogation room and the reveal borrow them for a scene.
+const borrowed = [];
+function borrowNpc(n, room) {
+  if (borrowed.some((b) => b.n === n)) return;
+  borrowed.push({ n, parent: n.mesh.parent, pos: n.mesh.position.clone(), rot: n.mesh.rotation.y });
+  room.scene.add(n.mesh);
+}
+function returnBorrowed() {
+  while (borrowed.length) {
+    const b = borrowed.pop();
+    b.parent.add(b.n.mesh);
+    b.n.mesh.position.copy(b.pos);
+    b.n.mesh.rotation.y = b.rot;
+    resetPose(b.n.mesh);
+  }
+}
+
+function bringInSuspect(n) {
+  const room = roomOf('sbpd');
+  const seat = room.interrogation;
+  borrowNpc(n, room);
+  n.mesh.position.set(seat.suspect.x, 0, seat.suspect.z);
+  n.mesh.rotation.y = Math.PI / 2;
+  const hero = getActiveActor();
+  hero.position.set(seat.hero.x, 0, seat.hero.z);
+  getPartnerActor().position.set(seat.hero.x + 0.2, 0, seat.hero.z + 1.6);
+  interrogation.open(n, INTERROGATIONS[n.id], { gap: 2.4 });
+}
+
+function orderSmoothie() {
+  openDialogue([
+    { speaker: 'BARISTA', avatar: 'B', role: 'Harbor Breeze Cafe', text: 'Pineapple smoothie again? I started blending one the second the Blueberry pulled up.' },
+    { speaker: CAST.shawn.short, avatar: 'S', text: castText('Put it on the Psych tab. {gus} will cover it.') }
+  ]);
+}
+
+// Smoothie delivery: a random drop-off, timed by how far it is from the cafe
+let lastDelivery = null;
+function startDelivery() {
+  const options = DELIVERIES.filter((d) => d.id !== lastDelivery);
+  const dest = options[Math.floor(Math.random() * options.length)];
+  lastDelivery = dest.id;
+  const dist = Math.hypot(dest.at[0] + 24, dest.at[1] + 28.4);
+  challenges.startDelivery(dest, Math.round(dist / 5.5 + 22));
+}
+
+function useRoomObject(it) {
+  audio.playClick();
+  if (it.kind === 'board') return openBoard();
+  if (it.kind === 'shelf') {
+    const n = state.foundPineapples.size;
+    return openDialogue({ speaker: CAST.gus.short, avatar: 'G', text: `${n} of ${PINEAPPLE_TOTAL} spots filled. This case hides ${PINEAPPLES.length} and you’ve found ${epPineapples()}. The rest are out there in the other cases, Shawn.` });
+  }
+  if (it.kind === 'counter') {
+    if (challenges.active && challenges.active.kind === 'delivery') return showToast('You still have a smoothie to deliver!');
+    return openChoice({
+      eyebrow: 'HARBOR BREEZE CAFE',
+      title: 'What’ll it be?',
+      options: [
+        { label: 'Order a pineapple smoothie', onPick: () => orderSmoothie() },
+        { label: 'Take a smoothie delivery', onPick: () => startDelivery() }
+      ]
+    });
+  }
+  if (it.kind === 'note') return openDialogue({ speaker: CAST.shawn.short, avatar: 'S', text: it.text });
+  if (it.kind === 'interrogate') {
+    const suspects = NPCS.filter((n) => INTERROGATIONS[n.id] && !(state.caseSolved && n.id === META.culprit));
+    return openChoice({
+      eyebrow: 'INTERROGATION ROOM',
+      title: 'Who do you bring in?',
+      options: suspects.map((n) => ({ label: n.name, onPick: () => bringInSuspect(n) }))
+    });
+  }
+}
+
 function getActiveActor() {
   if (state.driving) return car;
   return state.activeChar === 'shawn' ? shawnMesh : gusMesh;
@@ -677,6 +1041,13 @@ function getPartnerActor() {
 
 function buildInteractables() {
   const list = [];
+  const room = roomOf(state.inside);
+  if (room) {
+    room.interactables.forEach((it) => list.push({ type: 'room', ref: it, label: it.kind === 'shelf' ? `Pineapple shelf · ${state.foundPineapples.size} of ${PINEAPPLE_TOTAL}` : it.label, x: it.x, z: it.z }));
+    NPCS.forEach((n) => n.room === room.id && list.push({ type: 'npc', ref: n, label: `Talk to ${n.name}`, x: n.x, z: n.z }));
+    list.push({ type: 'exit', label: `Leave the ${room.name}`, x: room.exit.x, z: room.exit.z });
+    return list;
+  }
   CLUES.forEach((c) => {
     list.push({
       type: 'clue',
@@ -692,15 +1063,15 @@ function buildInteractables() {
     }
   });
   NPCS.forEach((n) => {
-    list.push({ type: 'npc', ref: n, label: `Talk to ${n.name}`, x: n.x, z: n.z });
+    if (!n.room) list.push({ type: 'npc', ref: n, label: `Talk to ${n.name}`, x: n.x, z: n.z });
   });
+  interiors.doors.forEach((d) => list.push({ type: 'door', ref: d, label: d.label, x: d.x, z: d.z }));
   list.push({
     type: 'car',
     label: state.driving ? 'Exit the Blueberry' : 'Drive the Blueberry',
     x: car.position.x,
     z: car.position.z
   });
-  list.push({ type: 'office', label: 'Psych Office & Case Board', x: -34, z: 8.6 });
   return list;
 }
 
@@ -711,9 +1082,12 @@ function interact() {
     state.driving = false;
     state.carSpeed = 0;
     audio.stopEngine();
+    if (challenges.active && challenges.active.kind === 'run') challenges.cancel('Time trial cancelled: you left the Blueberry.');
+    if (radio.station) radio.off();
+    vehicle.reset();
     const exitPos = car.position.clone().add(new THREE.Vector3(2.4, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.rotation.y));
-    const safeX = world.isBlocked(exitPos.x, exitPos.z) ? car.position.x : exitPos.x;
-    const safeZ = world.isBlocked(exitPos.x, exitPos.z) ? car.position.z + 2.5 : exitPos.z;
+    const safeX = blocked(exitPos.x, exitPos.z) ? car.position.x : exitPos.x;
+    const safeZ = blocked(exitPos.x, exitPos.z) ? car.position.z + 2.5 : exitPos.z;
     shawnMesh.visible = true;
     gusMesh.visible = true;
     getActiveActor().position.set(safeX, 0, safeZ);
@@ -733,6 +1107,8 @@ function interact() {
     state.driving = true;
     state.visionActive = false;
     state.snifferActive = false;
+    vision.deactivate();
+    sniffer.setActive(false);
     shawnMesh.visible = false;
     gusMesh.visible = false;
     audio.playClick();
@@ -746,14 +1122,14 @@ function interact() {
     syncWorldCollectibles();
     audio.playPineapple();
     spawnBurst(new THREE.Vector3(o.x, 0.5, o.z), '#f4c84a', 24, 5);
-    showToast(`🍍 GOLDEN PINEAPPLE FOUND! (${state.foundPineapples.size} / ${PINEAPPLES.length})`);
+    showToast(`🍍 GOLDEN PINEAPPLE FOUND! (${epPineapples()} / ${PINEAPPLES.length})`);
     openDialogue({
       speaker: state.activeChar === 'shawn' ? 'SHAWN' : 'GUS',
       role: 'Psych Detective Agency',
       text:
         state.activeChar === 'shawn'
-          ? `Should I slice this up for the road? (${state.foundPineapples.size} of ${PINEAPPLES.length} Santa Barbara pineapples found!)`
-          : `Wait—why are there golden pineapples hidden all over Santa Barbara? (${state.foundPineapples.size} / ${PINEAPPLES.length})`
+          ? `Should I slice this up for the road? (${epPineapples()} of ${PINEAPPLES.length} in this case, ${state.foundPineapples.size} of ${PINEAPPLE_TOTAL} on the shelf!)`
+          : `Wait—why are there golden pineapples hidden all over Santa Barbara? (${epPineapples()} / ${PINEAPPLES.length})`
     });
     saveGame();
     updateHUD();
@@ -769,10 +1145,17 @@ function interact() {
       audio.playClueFound();
       spawnBurst(new THREE.Vector3(c.x, 0.4, c.z), '#4fd1be', 20, 4.5);
       showToast(`CLUE LOGGED · ${c.name.toUpperCase()}`);
-      saveGame();
+      const sp = toScreen(c.x, 0.6, c.z);
+      vision.queueSnap(sp.onScreen ? sp.x : window.innerWidth / 2, sp.onScreen ? sp.y : window.innerHeight / 2, c.name, { kind: 'clue', id: c.id, fact: c.fact });
       updateHUD();
     }
     const isShawn = state.activeChar === 'shawn';
+    // Gus-exclusive research: his lab note only lands in the notebook when Gus does the inspecting
+    if (!isShawn && !notebook.nb.gusNotes.has(c.id)) {
+      notebook.nb.gusNotes.add(c.id);
+      showToast(`🧪 GUS LAB NOTE · ${c.name}`);
+    }
+    saveGame();
     openDialogue([
       {
         speaker: isShawn ? 'SHAWN' : 'GUS',
@@ -782,15 +1165,24 @@ function interact() {
       {
         speaker: isShawn ? 'GUS' : 'SHAWN',
         role: isShawn ? 'Research & Reality Check' : 'Lead “Psychic” Detective',
-        text: isShawn ? c.gusInsight : `I’ve heard it both ways, Gus. Added "${c.name}" to the Case Board (B)!`
+        text: isShawn
+          ? 'Shawn, switch to me (TAB) and inspect it again. I can run the science on this.'
+          : `${c.gusInsight} I’ve heard it both ways, Gus. Added "${c.name}" to the Case Board (B)!`
       }
     ]);
     return;
   }
 
-  if (o.type === 'office') {
-    audio.playClick();
-    openBoard();
+  if (o.type === 'door') {
+    startDoor(o.ref.room);
+    return;
+  }
+  if (o.type === 'exit') {
+    startDoor(null);
+    return;
+  }
+  if (o.type === 'room') {
+    useRoomObject(o.ref);
     return;
   }
 
@@ -803,75 +1195,34 @@ function handleNpcDialogue(npc) {
   const clues = state.foundClues.size;
   const deds = state.solvedDeductions.size;
 
+  const say = (text) => openDialogue({ speaker: npc.name, role: npc.role, avatar: npc.avatar, text: castText(text) });
   if (npc.id === 'vick') {
     if (state.caseSolved) {
-      openDialogue({ speaker: npc.name, role: npc.role, avatar: npc.avatar, text: 'Excellent work on the Sterling case, gentlemen. Enjoy the Santa Barbara sunshine—and try not to invoice us for smoothies.' });
+      say(META.vickSolved);
     } else if (deds >= DEDUCTIONS.length) {
       startPsychicReveal();
     } else {
       openDialogue([
-        { speaker: npc.name, role: npc.role, avatar: npc.avatar, text: `Mr. Spencer, Mr. Guster. A $250,000 emerald necklace vanished from Stearns Wharf. You have ${clues} of ${CLUES.length} clues and ${deds} of ${DEDUCTIONS.length} deductions ready.` },
+        { speaker: npc.name, role: npc.role, avatar: npc.avatar, text: `Mr. Spencer, Mr. Guster. ${META.vickBrief} You have ${clues} of ${CLUES.length} clues and ${deds} of ${DEDUCTIONS.length} deductions ready.` },
         { speaker: npc.name, role: npc.role, avatar: npc.avatar, text: 'Bring me three solid red-string deductions on your Evidence Board (B), and I’ll let you present your “psychic” theory before Lassiter makes an arrest.' }
       ]);
     }
     return;
   }
 
-  if (npc.id === 'lassie') {
-    openDialogue({
-      speaker: npc.name,
-      role: npc.role,
-      avatar: npc.avatar,
-      text: state.caseSolved
-        ? 'Don’t get smug, Spencer. I was ten seconds away from pulling Sterling’s insurance records myself.'
-        : 'Stay off my crime scene, Spencer! Obviously the gallery assistant took the emeralds—and no, you cannot read the harbor dispatch sheet I left on my cruiser hood!'
-    });
+  if (META.lines[npc.id]) {
+    say(state.caseSolved ? META.lines[npc.id].after : META.lines[npc.id].before);
     return;
   }
 
-  if (npc.id === 'juliet') {
-    openDialogue({
-      speaker: npc.name,
-      role: npc.role,
-      avatar: npc.avatar,
-      text: state.caseSolved
-        ? 'That Tahitian sandalwood callout was brilliant, Gus! Seriously, how do you know every cologne ever made?'
-        : 'Hi Shawn, hi Gus! Keep an eye on the sandy beach right under the pier and Harbor Breeze Cafe—Victor Sterling was pacing over there right after the gala.'
-    });
+  // Suspects: open an interrogation (two-shot camera, statements, Present Evidence)
+  if (INTERROGATIONS[npc.id]) {
+    if (state.caseSolved && npc.id === META.culprit) {
+      say(META.culpritSolvedLine);
+      return;
+    }
+    interrogation.open(npc, INTERROGATIONS[npc.id]);
     return;
-  }
-
-  if (npc.id === 'marina') {
-    openDialogue({
-      speaker: npc.name,
-      role: npc.role,
-      avatar: npc.avatar,
-      text: clues < 2
-        ? 'I swear I didn’t take the necklace! I only stepped away from the display table for five minutes, and when I came back, someone in a bright blue velvet jacket was hurrying away from the railing!'
-        : 'Wait—you found a cobalt velvet fiber AND a damp loafer print? The only person at the charity gala wearing a cobalt velvet blazer was Victor Sterling!'
-    });
-    return;
-  }
-
-  if (npc.id === 'sal') {
-    openDialogue({
-      speaker: npc.name,
-      role: npc.role,
-      avatar: npc.avatar,
-      text: 'Aye, I saw somethin’ odd at 2:15 sharp. A sleek little dinghy slid right under the pier pilings with its running lights off—then zoomed back toward Marina Slip 4B!'
-    });
-    return;
-  }
-
-  if (npc.id === 'victor') {
-    openDialogue({
-      speaker: npc.name,
-      role: npc.role,
-      avatar: npc.avatar,
-      text: state.activeChar === 'gus'
-        ? 'Excuse me—why are you sniffing my lapel?! Yes, it is limited-edition Tahitian sandalwood. And no, I have never dropped a marina keycard on the beach!'
-        : 'I’m a victim here! I was right here at Harbor Breeze Cafe taking a crucial call between 2:10 and 2:25. Stop poking around my patio table!'
-    });
   }
 }
 
@@ -887,20 +1238,24 @@ function isAnyModalOpen() {
     !document.getElementById('victoryOverlay').classList.contains('hidden') ||
     !document.getElementById('helpOverlay').classList.contains('hidden') ||
     !document.getElementById('pauseOverlay').classList.contains('hidden') ||
-    !document.getElementById('settingsOverlay').classList.contains('hidden')
+    !document.getElementById('settingsOverlay').classList.contains('hidden') ||
+    !document.getElementById('choiceOverlay').classList.contains('hidden') ||
+    !document.getElementById('timesOverlay').classList.contains('hidden') ||
+    (typeof interrogation !== 'undefined' && interrogation.isOpen)
   );
 }
 
 function closeAllModals() {
-  ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay'].forEach((id) => {
+  ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay', 'choiceOverlay', 'timesOverlay'].forEach((id) => {
     document.getElementById(id).classList.add('hidden');
   });
 }
 
 function openBoard() {
   closeAllModals();
-  renderBoard();
   document.getElementById('boardOverlay').classList.remove('hidden');
+  renderBoard();
+  requestAnimationFrame(() => corkboard.fit());
 }
 
 function toggleAbility() {
@@ -908,23 +1263,35 @@ function toggleAbility() {
     if (state.driving) showToast('Park the Blueberry first to use Vision / Super Sniffer!');
     return;
   }
+  if (state.inside) {
+    showToast(state.activeChar === 'shawn' ? 'Nothing to replay in here. Vision works at the scenes outside.' : 'Too much coffee smell in here. The Sniffer works outside.');
+    return;
+  }
   if (state.activeChar === 'shawn') {
     state.visionActive = !state.visionActive;
     state.snifferActive = false;
     audio.playVisionToggle(state.visionActive, false);
-    if (state.visionActive) showToast("SHAWN'S VISION · Golden beacons highlight unfound clues!");
+    if (state.visionActive) {
+      vision.activate();
+      haptic(settings, 25);
+      showToast("SHAWN'S VISION · Memory echoes replay 2:10–2:25. Tap a glint to snap it!");
+    } else vision.deactivate();
   } else {
     state.snifferActive = !state.snifferActive;
     state.visionActive = false;
+    vision.deactivate();
     audio.playVisionToggle(state.snifferActive, true);
-    if (state.snifferActive) showToast("GUS'S SUPER SNIFFER · Tracking scented clues in 3D!");
+    if (state.snifferActive) showToast("GUS'S SUPER SNIFFER · Follow a scent ribbon to where it leads.");
   }
+  sniffer.setActive(state.snifferActive);
   updateCharacterUI();
 }
 
 function switchPartner() {
   if (!state.started || state.dialogueOpen || isAnyModalOpen()) return;
   state.activeChar = state.activeChar === 'shawn' ? 'gus' : 'shawn';
+  vision.deactivate();
+  sniffer.setActive(false);
   state.visionActive = false;
   state.snifferActive = false;
   audio.playClick();
@@ -956,14 +1323,34 @@ function toggleOverlay(id, render) {
 }
 
 function cycleTimeOfDay() {
-  timeModeIdx = (timeModeIdx + 1) % TIME_MODES.length;
-  applyTimeOfDay();
-  showToast(`TIME OF DAY · ${TIME_MODES[timeModeIdx].name}`);
+  const next = atmosphere.nextPreset();
+  if (settings.reduceMotion) atmosphere.setHour(next.hour);
+  showToast(`${next.icon} ${next.name}`);
   saveGame();
 }
 
 // Gameplay actions are ignored while paused or before the case starts.
-const playable = () => state.started && !state.paused;
+const playable = () => state.started && !state.paused && !state.door;
+// Best times panel (pause menu)
+function openTimes() {
+  const list = document.getElementById('timesList');
+  list.textContent = '';
+  challenges.table().forEach((r) => {
+    const row = document.createElement('div');
+    row.className = 'times-row';
+    const n = document.createElement('span');
+    n.textContent = r.name;
+    const t = document.createElement('span');
+    t.className = 't';
+    t.textContent = r.times.length ? r.times.slice(0, 3).join(' · ') : '—';
+    row.append(n, t);
+    list.appendChild(row);
+  });
+  document.getElementById('timesOverlay').classList.remove('hidden');
+}
+document.getElementById('btnPauseTimes').addEventListener('click', openTimes);
+document.getElementById('closeTimes').addEventListener('click', () => document.getElementById('timesOverlay').classList.add('hidden'));
+document.getElementById('choiceCancel').addEventListener('click', () => document.getElementById('choiceOverlay').classList.add('hidden'));
 
 input.on('interact', () => {
   if (!playable()) return;
@@ -977,7 +1364,9 @@ input.on('ability', () => playable() && toggleAbility());
 input.on('switch', () => playable() && switchPartner());
 input.on('board', () => {
   if (!playable() || state.dialogueOpen) return;
-  toggleOverlay('boardOverlay', renderBoard);
+  const el = document.getElementById('boardOverlay');
+  if (el.classList.contains('hidden')) openBoard();
+  else el.classList.add('hidden');
 });
 input.on('memory', () => {
   if (!playable() || state.dialogueOpen) return;
@@ -985,6 +1374,13 @@ input.on('memory', () => {
 });
 input.on('map', () => playable() && document.getElementById('mapOverlay').classList.toggle('hidden'));
 input.on('time', () => playable() && cycleTimeOfDay());
+input.on('radio', () => {
+  if (!playable()) return;
+  if (!state.driving) return showToast('The radio is in the Blueberry. Hop in first!');
+  audio.init();
+  const now = radio.cycle();
+  showToast(now ? `📻 ${now.freq} FM · ${now.name}` : '📻 Radio off');
+});
 input.on('horn', () => {
   if (playable() && state.driving) {
     audio.playHorn();
@@ -1003,8 +1399,15 @@ input.on('back', () => {
     return;
   }
   if (menus.isSettingsOpen()) return menus.closeSettings();
+  if (!document.getElementById('timesOverlay').classList.contains('hidden')) return document.getElementById('timesOverlay').classList.add('hidden');
   if (state.paused) return resumeGame();
-  const overlayOpen = ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay'].some(
+  if (interrogation.isOpen) {
+    const picker = document.getElementById('ixPicker');
+    if (!picker.classList.contains('hidden')) picker.classList.add('hidden');
+    else interrogation.close('left');
+    return;
+  }
+  const overlayOpen = ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay', 'choiceOverlay', 'timesOverlay'].some(
     (id) => !document.getElementById(id).classList.contains('hidden')
   );
   if (overlayOpen) closeAllModals();
@@ -1056,8 +1459,22 @@ canvas.addEventListener('pointerdown', (e) => {
   lastMouseX = e.clientX;
   lastMouseY = e.clientY;
 });
+let downX = 0;
+let downY = 0;
+let downAt = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  downX = e.clientX;
+  downY = e.clientY;
+  downAt = performance.now();
+});
 window.addEventListener('pointerup', (e) => {
   if (e.pointerId === dragId) isDragging = false;
+  // A short tap (not a drag) on the scene inspects whatever glints under it while Vision is on
+  if (e.target === canvas && playable() && vision.active && Math.hypot(e.clientX - downX, e.clientY - downY) < 10 && performance.now() - downAt < 400) {
+    const groups = [];
+    world.animated.clueProps.forEach((entry) => groups.push(entry.group));
+    vision.tryInspect(e.clientX, e.clientY, groups);
+  }
 });
 window.addEventListener('pointercancel', () => (isDragging = false));
 window.addEventListener('pointermove', (e) => {
@@ -1086,10 +1503,57 @@ if (isTouchDevice()) {
 // ============================================
 // UI BUTTON WIRING
 // ============================================
-if (saveExists()) document.getElementById('btnContinueGame').classList.remove('hidden');
+// ============================================
+// FILING CABINET: episode select on the title screen
+// ============================================
+function renderCabinet(sv) {
+  const cab = document.getElementById('caseCabinet');
+  cab.textContent = '';
+  EPISODES.forEach((e) => {
+    const rec = sv && sv.episodes[e.id];
+    const status = !rec ? 'New case' : rec.caseSolved ? `Solved · rank ${rec.rank || '—'}` : `In progress · ${rec.foundClues.length} of ${e.clues} clues`;
+    const b = document.createElement('button');
+    b.className = 'case-drawer' + (e.id === EPISODE_ID ? ' current' : '') + (rec && rec.caseSolved ? ' solved' : '');
+    b.dataset.ep = e.id;
+    b.setAttribute('aria-pressed', String(e.id === EPISODE_ID));
+    const tag = document.createElement('span');
+    tag.className = 'drawer-tag';
+    tag.textContent = `CASE FILE ${e.number}`;
+    const title = document.createElement('span');
+    title.className = 'drawer-title';
+    title.textContent = e.title;
+    const desc = document.createElement('span');
+    desc.className = 'drawer-desc';
+    desc.textContent = e.logline;
+    const st = document.createElement('span');
+    st.className = 'drawer-status';
+    st.textContent = status;
+    b.append(tag, title, desc, st);
+    b.addEventListener('click', () => {
+      if (e.id === EPISODE_ID) return;
+      audio.playClick && audio.playClick();
+      rememberEpisode(e.id);
+      cab.classList.add('loading');
+      document.getElementById('cabinetNote').textContent = `Pulling case file ${e.number}…`;
+      location.reload();
+    });
+    cab.appendChild(b);
+  });
+}
+document.getElementById('nbTitle').textContent = META.title;
+document.getElementById('boardTitle').textContent = META.title;
+{
+  const sv = loadSave();
+  renderCabinet(sv);
+  if (sv && sv.episodes[EPISODE_ID]) document.getElementById('btnContinueGame').classList.remove('hidden');
+  // Collected pineapples belong to the whole shelf (all episodes), so they load even on a new case
+  if (sv) state.foundPineapples = new Set(sv.global.pineapples);
+  syncWorldCollectibles();
+}
 
 function applySettings() {
   quality = applyQuality(renderer, sunLight, settings.quality);
+  if (postfx) postfx.configure(quality);
   audio.setVolumes(settings.musicVolume, settings.sfxVolume, settings.muted);
   document.getElementById('audioBtn').textContent = settings.muted ? '🔇' : '🔊';
   document.body.classList.toggle('reduce-motion', settings.reduceMotion);
@@ -1121,30 +1585,20 @@ function beginPlay(resume = false) {
   document.getElementById('titleOverlay').classList.add('hidden');
   updateHUD();
   if (!resume) {
-    openDialogue([
-      {
-        speaker: 'GUS',
-        role: 'Pharmaceutical Rep & Partner',
-        avatar: 'G',
-        text: 'Shawn, Chief Vick just called—a $250,000 emerald necklace vanished from Stearns Wharf! Please, let’s actually inspect the clues before you start waving your hands at your temple.'
-      },
-      {
-        speaker: 'SHAWN',
-        role: 'Lead “Psychic” Detective',
-        avatar: 'S',
-        text: 'Relax, Gus! We’ve got the Blueberry right here, my Vision (V) is razor sharp, and your Super Sniffer (TAB then V) is practically a superpower. Let’s hit the pier!'
-      }
-    ]);
+    openDialogue(META.intro.map((l) => ({ speaker: CAST[l.who].short, role: CAST[l.who].role, avatar: CAST[l.who].avatar, text: castText(l.text) })));
   }
 }
 
 document.getElementById('btnStartGame').onclick = () => {
   clearEpisode(EPISODE_ID);
   state.foundClues.clear();
-  state.foundPineapples.clear();
   state.solvedDeductions.clear();
   state.caseSolved = false;
   syncWorldCollectibles();
+  // New case: start where the story starts, at the hour it starts
+  getActiveActor().position.set(META.start.x, world.heightAt(META.start.x, META.start.z), META.start.z);
+  getPartnerActor().position.set(META.start.x - 2.4, world.heightAt(META.start.x - 2.4, META.start.z - 0.8), META.start.z - 0.8);
+  atmosphere.setHour(META.startHour);
   beginPlay(false);
 };
 document.getElementById('btnContinueGame').onclick = () => beginPlay(true);
@@ -1152,22 +1606,12 @@ document.getElementById('switchBtn').onclick = switchPartner;
 document.getElementById('visionBtn').onclick = toggleAbility;
 document.getElementById('boardBtn').onclick = openBoard;
 document.getElementById('closeBoard').onclick = () => document.getElementById('boardOverlay').classList.add('hidden');
-document.getElementById('btnLinkClues').onclick = tryConnectClues;
 document.getElementById('btnStartReveal').onclick = startPsychicReveal;
 document.getElementById('memoryBtn').onclick = () => {
   closeAllModals();
   renderMemoryLog();
   document.getElementById('visionOverlay').classList.remove('hidden');
 };
-document.getElementById('visionPrev').onclick = () => {
-  state.memoryIndex = (state.memoryIndex - 1 + CLUES.length) % CLUES.length;
-  renderMemoryLog();
-};
-document.getElementById('visionNext').onclick = () => {
-  state.memoryIndex = (state.memoryIndex + 1) % CLUES.length;
-  renderMemoryLog();
-};
-document.getElementById('closeVision').onclick = () => document.getElementById('visionOverlay').classList.add('hidden');
 document.getElementById('mapBtn').onclick = () => document.getElementById('mapOverlay').classList.toggle('hidden');
 document.getElementById('cornerMinimap').onclick = () => document.getElementById('mapOverlay').classList.toggle('hidden');
 document.getElementById('closeMap').onclick = () => document.getElementById('mapOverlay').classList.add('hidden');
@@ -1206,7 +1650,7 @@ const clock = new THREE.Clock();
 let elapsed = 0;
 
 function updateMovement(dt) {
-  if (!state.started || state.paused || state.dialogueOpen || isAnyModalOpen()) {
+  if (!state.started || state.paused || state.door || state.dialogueOpen || isAnyModalOpen()) {
     audio.updateEngine(false, 0);
     return;
   }
@@ -1216,56 +1660,25 @@ function updateMovement(dt) {
 
   if (state.driving) {
     const drifting = input.held('drift');
-    const accel = 22;
     const maxSpeed = 19;
-    if (Math.abs(fwd) > 0.05) {
-      state.carSpeed += fwd * accel * dt;
-    } else {
-      state.carSpeed *= Math.pow(drifting ? 0.14 : 0.28, dt * 3);
-    }
-    state.carSpeed = THREE.MathUtils.clamp(state.carSpeed, -8, maxSpeed);
-    if (Math.abs(state.carSpeed) < 0.08 && Math.abs(fwd) < 0.05) state.carSpeed = 0;
-
-    // Steering
-    const turnRate = (drifting ? 3.0 : 2.15) * (state.carSpeed >= 0 ? 1 : -1);
-    if (Math.abs(state.carSpeed) > 0.35 && Math.abs(right) > 0.05) {
-      car.rotation.y -= right * turnRate * dt;
-    }
+    const res = vehicle.update(dt, { throttle: fwd, steer: right, drift: drifting });
+    state.carSpeed = res.speed;
+    if (res.blocked) audio.playError();
     state.carSteer = THREE.MathUtils.lerp(state.carSteer, -right * 0.42, 0.2);
 
-    const dx = Math.sin(car.rotation.y) * state.carSpeed * dt;
-    const dz = Math.cos(car.rotation.y) * state.carSpeed * dt;
-    const nx = car.position.x + dx;
-    const nz = car.position.z + dz;
+    // Ground height (wharf planks, docks, the hill)
+    car.position.y = world.heightAt(car.position.x, car.position.z) + (car.position.z < -33.5 ? 0.02 : 0.04);
 
-    if (!world.isBlocked(nx, nz, 1.35)) {
-      car.position.x = nx;
-      car.position.z = nz;
-    } else {
-      state.carSpeed *= -0.35;
-      audio.playError();
-    }
-
-    // Pier elevation
-    car.position.y = car.position.z < -33.5 && Math.abs(car.position.x) < 8.5 ? 0.24 : 0.04;
-
-    // Wheel spin, steer, chassis lean & brake lights
+    // Wheel spin, steer and brake lights (the body's pitch/roll/bounce come from vehicle.js)
     car.userData.wheels.forEach((w) => (w.rotation.x += state.carSpeed * dt * 2.1));
     car.userData.frontPivots.forEach((p) => (p.rotation.y = state.carSteer));
-    car.userData.chassis.rotation.z = THREE.MathUtils.lerp(
-      car.userData.chassis.rotation.z,
-      right * (state.carSpeed / maxSpeed) * 0.08,
-      0.15
-    );
-    car.userData.taillightMat.emissiveIntensity = fwd < -0.1 || drifting ? 1.8 : 0.25;
-
-    if (drifting && Math.abs(state.carSpeed) > 6 && Math.random() < 0.45) {
-      spawnBurst(car.position, '#dfd8c8', 1, 1.4);
-    }
+    car.userData.taillightMat.emissiveIntensity = res.braking || drifting || (fwd < -0.1 && state.carSpeed > 0.3) ? 1.8 : 0.25;
+    if (res.skidding && !state.skidSound) audio.playSkid && audio.playSkid();
+    state.skidSound = res.skidding;
 
     const mph = Math.round(Math.abs(state.carSpeed) * 2.4);
     document.getElementById('carSpeedLabel').textContent = mph > 0 ? `${mph} MPH` : 'IDLE';
-    audio.updateEngine(true, state.carSpeed / maxSpeed);
+    audio.updateEngine(true, state.carSpeed / maxSpeed, fwd);
   } else {
     audio.updateEngine(false, 0);
     document.getElementById('carSpeedLabel').textContent = 'PARKED';
@@ -1287,8 +1700,8 @@ function updateMovement(dt) {
 
       const nx = actor.position.x + dir.x * speed * dt;
       const nz = actor.position.z + dir.z * speed * dt;
-      if (!world.isBlocked(nx, actor.position.z, 0.55)) actor.position.x = nx;
-      if (!world.isBlocked(actor.position.x, nz, 0.55)) actor.position.z = nz;
+      if (!blocked(nx, actor.position.z, 0.55)) actor.position.x = nx;
+      if (!blocked(actor.position.x, nz, 0.55)) actor.position.z = nz;
 
       const targetYaw = Math.atan2(dir.x, dir.z);
       let diff = targetYaw - actor.rotation.y;
@@ -1299,13 +1712,14 @@ function updateMovement(dt) {
       // Footstep audio
       state.stepTimer -= dt;
       if (state.stepTimer <= 0) {
-        const surf = actor.position.z < -34 && Math.abs(actor.position.x) < 9 ? 'wood' : actor.position.z < -28 ? 'sand' : 'concrete';
+        const room = roomOf(state.inside);
+        const surf = room ? room.surface : actor.position.y > 0.1 && actor.position.z < -33 ? 'wood' : actor.position.y > 0.1 ? 'grass' : actor.position.z < -28 ? 'sand' : 'concrete';
         audio.playStep(surf);
         state.stepTimer = input.held('sprint') ? 0.26 : 0.36;
       }
     }
 
-    actor.position.y = actor.position.z < -33.5 && Math.abs(actor.position.x) < 8.5 ? 0.22 : 0;
+    actor.position.y = groundY(actor.position.x, actor.position.z);
     animateCharacter(actor, dt, moveSpeed, elapsed);
 
     // Partner Follow AI
@@ -1319,13 +1733,13 @@ function updateMovement(dt) {
       pSpeed = Math.min(6.4, (dist - 1.8) * 3.0);
       const px = partner.position.x + toActor.x * pSpeed * dt;
       const pz = partner.position.z + toActor.z * pSpeed * dt;
-      if (!world.isBlocked(px, pz, 0.5)) {
+      if (!blocked(px, pz, 0.5)) {
         partner.position.x = px;
         partner.position.z = pz;
       }
       partner.rotation.y = Math.atan2(toActor.x, toActor.z);
     }
-    partner.position.y = partner.position.z < -33.5 && Math.abs(partner.position.x) < 8.5 ? 0.22 : 0;
+    partner.position.y = groundY(partner.position.x, partner.position.z);
     animateCharacter(partner, dt, pSpeed, elapsed);
   }
 }
@@ -1363,6 +1777,9 @@ function updateNearbyPrompt() {
 }
 
 let dtCam = 0.016;
+const camRay = new THREE.Raycaster();
+const camRayDir = new THREE.Vector3();
+const camLook = new THREE.Vector3();
 function updateCamera() {
   if (!state.started) {
     // Cinematic slow pan over Santa Barbara on Title Screen (nearly still with Reduce Motion)
@@ -1372,6 +1789,20 @@ function updateCamera() {
     return;
   }
 
+  // Cinematic overrides: reveal camera cuts and the interrogation two-shot
+  if (state.cinematic) {
+    if (state.cinematic.snap) {
+      camera.position.copy(state.cinematic.pos);
+      state.cinematic.snap = false;
+    } else camera.position.lerp(state.cinematic.pos, 0.08);
+    camera.lookAt(state.cinematic.look);
+    return;
+  }
+  if (interrogation.isOpen) {
+    camera.position.lerp(interrogation.shot.pos, settings.reduceMotion ? 1 : 0.1);
+    camera.lookAt(interrogation.shot.look);
+    return;
+  }
   const target = getActiveActor();
   // Right stick orbit (gamepad)
   if (input.look.x || input.look.y) {
@@ -1388,7 +1819,8 @@ function updateCamera() {
     state.camYaw += diff * 0.055;
   }
 
-  const dist = state.driving ? state.camDist * 1.18 : state.camDist;
+  const room = roomOf(state.inside);
+  const dist = room ? Math.min(state.camDist, 4.0) : state.driving ? state.camDist * 1.18 : state.camDist;
   const offset = new THREE.Vector3(
     Math.sin(state.camYaw) * Math.cos(state.camPitch) * dist,
     Math.sin(state.camPitch) * dist + 1.4,
@@ -1396,7 +1828,30 @@ function updateCamera() {
   );
 
   const desiredPos = target.position.clone().add(offset);
-  camera.position.lerp(desiredPos, 0.12);
+  if (room) {
+    // Indoors: keep the camera inside the walls and under the ceiling, and in front of inner walls
+    room.clampCamera(desiredPos);
+    camLook.set(target.position.x, target.position.y + 1.3, target.position.z);
+    camRayDir.subVectors(desiredPos, camLook);
+    const len = camRayDir.length();
+    camRay.set(camLook, camRayDir.normalize());
+    camRay.far = len;
+    const wall = camRay.intersectObjects(room.occluders, false)[0];
+    if (wall) desiredPos.copy(camLook).addScaledVector(camRayDir, Math.max(0.6, wall.distance - 0.3));
+    camera.position.lerp(desiredPos, wall ? 0.4 : 0.2);
+    camera.lookAt(target.position.x, target.position.y + 1.3, target.position.z);
+    return;
+  }
+  // Camera collision: if a building sits between the hero and the camera, pull the camera in front of it.
+  camLook.set(target.position.x, target.position.y + 1.4, target.position.z);
+  camRayDir.subVectors(desiredPos, camLook);
+  const want = camRayDir.length();
+  camRayDir.normalize();
+  camRay.set(camLook, camRayDir);
+  camRay.far = want;
+  const hit = camRay.intersectObjects(world.occluders, false)[0];
+  if (hit) desiredPos.copy(camLook).addScaledVector(camRayDir, Math.max(1.6, hit.distance - 0.45));
+  camera.position.lerp(desiredPos, hit ? 0.35 : 0.12);
   camera.lookAt(target.position.x, target.position.y + 1.4, target.position.z);
 }
 
@@ -1407,18 +1862,63 @@ function animate() {
     clock.getDelta();
     return; // frame stays frozen behind the pause menu; no CPU/GPU work while paused
   }
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const real = Math.min(clock.getDelta(), 0.05);
+  const dt = state.fixedDt || real; // tests can pin a 60 Hz step (debug only)
   dtCam = dt;
   elapsed += dt;
 
+  updateDoor(dt);
   updateMovement(dt);
+  if (!state.driving) vehicle.updateSmoke(dt);
+  city.update(dt, { player: getActiveActor().position, car: car.position, carSpeed: state.driving ? state.carSpeed : 0, elapsed, inside: state.inside });
   world.updateWorld(dt, elapsed, state.visionActive, state.snifferActive);
+  if (state.inside) roomOf(state.inside).update(dt, elapsed);
 
   // Subtle NPC idle breathing
   NPCS.forEach((n) => animateCharacter(n.mesh, dt, 0, elapsed));
 
   updateParticles(dt);
   updateCamera();
+  atmosphere.update(dt, camera.position);
+  if (state.inside) renderer.toneMappingExposure = roomOf(state.inside).exposure;
+  const actorPos = getActiveActor().position;
+  vision.update(dt, elapsed, actorPos);
+  if (vision.active) {
+    TIMELINE_EVENTS.forEach((ev, i) => {
+      if (Math.abs(vision.t - ev.t) < 0.35 && notebook.learnEvent(i)) {
+        showToast(`🕑 ${vision.clockLabel(ev.t).replace(/:\d\d (AM|PM)$/, ' $1')} · ${ev.label}`);
+        saveGame();
+      }
+    });
+  }
+  interrogation.update(dt, elapsed);
+  const playingNow = state.started && !state.door && !state.dialogueOpen && !isAnyModalOpen() && !state.cinematic;
+  if (playingNow || !challenges.active) {
+    challenges.update(dt, { pos: state.driving ? car.position : getActiveActor().position, driving: state.driving, inside: state.inside, elapsed });
+  }
+  music.setMood(musicMood());
+  music.setNight(atmosphere.env.night);
+  ambience.update(dt, { pos: getActiveActor().position, inside: state.inside, night: atmosphere.env.night, playing: state.started });
+  banter.update(dt, {
+    playing: playingNow,
+    district: document.getElementById('districtTag').textContent,
+    inside: state.inside,
+    speed: state.driving ? Math.abs(state.carSpeed) : 0,
+    moving: state.driving ? Math.abs(state.carSpeed) > 0.5 : input.move.x !== 0 || input.move.y !== 0,
+    night: atmosphere.env.night
+  });
+  const reached = sniffer.update(dt, elapsed, actorPos);
+  if (reached) {
+    notebook.nb.trails.add(reached.id);
+    audio.playClueFound();
+    showToast(`👃 TRAIL FOLLOWED · ${reached.scent.label} led to ${reached.endLabel}`);
+    saveGame();
+  }
+  // Vision / Sniffer screen grade eases in and out
+  const ease = Math.min(1, dt * 5);
+  postfx.fx.vision += ((state.visionActive ? 1 : 0) - postfx.fx.vision) * ease;
+  postfx.fx.sniffer += ((state.snifferActive ? 1 : 0) - postfx.fx.sniffer) * ease;
+  postfx.setBloom(0.32 + atmosphere.env.night * 0.45);
   updateNearbyPrompt();
 
   const activeActor = getActiveActor();
@@ -1428,7 +1928,9 @@ function animate() {
       {
         clues: CLUES,
         foundClues: state.foundClues,
-        npcs: NPCS,
+        npcs: NPCS.filter((n) => !n.room),
+        landmarks: world.landmarks,
+        inside: state.inside ? roomOf(state.inside).name : null,
         carPos: car.position,
         playerPos: activeActor.position,
         playerYaw: activeActor.rotation.y
@@ -1437,14 +1939,21 @@ function animate() {
     );
   }
 
-  renderer.render(scene, camera);
+  if (state.started) updateTimeLabel();
+  postfx.render(dt, elapsed);
+  const snap = vision.afterRender();
+  if (snap) {
+    notebook.addPhoto(snap);
+    saveGame();
+  }
 }
 
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  if (state.paused) renderer.render(scene, camera);
+  postfx.resize();
+  if (state.paused) postfx.render(0, elapsed);
 }
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 150));
@@ -1452,6 +1961,11 @@ watchContextLoss(canvas, {
   onLost: () => pauseGame(),
   onRestored: () => applySettings()
 });
+
+// Test hooks for headless screenshots (tools/render) and debugging. Only with ?debug=1.
+if (/[?&]debug=1/.test(location.search)) {
+  window.__psychDebug = { EP, CAST, META, EPISODE_ID, challenges, banter, vehicle, radio, city, music, ambience, audio, musicMood, renderer, scene, vision, sniffer, notebook, toScreen, interrogation, corkboard, NPCS, renderBoard, computeRank, interiors, moveInside, moveOutside, startDoor, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
+}
 
 updateHUD();
 animate();

@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Import map first: it must precede the CSP meta and every module script. Keep the CSP hash in sync if it changes. -->
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-UK9O+rbB3KhDsGQrE55qyNAJCpV7WHc47zV2U5f4bE4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'self'; form-action 'none'">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#172b38">
@@ -21,7 +23,7 @@
       <div class="fx-vignette"></div>
       <div class="fx-banner">
         <span class="fx-badge">◉ SHAWN'S HYPER-OBSERVANT VISION ACTIVE</span>
-        <span class="fx-sub">Micro-details highlighted in 3D · Press <kbd>V</kbd> to exit · <kbd>R</kbd> Memory Log</span>
+        <span class="fx-sub">Echoes replay 2:10–2:25 · tap a glint to snap a Polaroid · <kbd>V</kbd> exit · <kbd>R</kbd> Notebook</span>
       </div>
     </div>
 
@@ -29,7 +31,7 @@
       <div class="fx-vignette-teal"></div>
       <div class="fx-banner teal">
         <span class="fx-badge">👃 GUS'S SUPER SNIFFER &amp; RESEARCH MODE</span>
-        <span class="fx-sub">Tracking scent trails &amp; chemical signatures · Press <kbd>V</kbd> to exit</span>
+        <span class="fx-sub">Follow a scent ribbon to its source · <kbd>V</kbd> exit</span>
       </div>
     </div>
 
@@ -43,11 +45,8 @@
           follow scent trails with Gus's Super Sniffer, connect the dots on the Case Board,
           and deliver a dramatic “psychic” reveal in front of S.B.P.D.
         </p>
-        <div class="title-episode-box">
-          <div class="ep-tag">EPISODE 01</div>
-          <div class="ep-name">The Wharf of Wall Street</div>
-          <div class="ep-desc">A $250,000 emerald necklace vanished from Stearns Wharf in broad daylight. Chief Vick wants answers before the press arrives.</div>
-        </div>
+        <div class="case-cabinet" id="caseCabinet" aria-label="Case files"></div>
+        <p class="cabinet-note" id="cabinetNote" aria-live="polite">Pick a case file, then start.</p>
         <div class="title-actions">
           <button id="btnStartGame" class="btn-primary-lg">START INVESTIGATION</button>
           <button id="btnContinueGame" class="btn-secondary-lg hidden">CONTINUE SAVED CASE</button>
@@ -132,12 +131,20 @@
 
     <!-- Center Interaction Prompt -->
     <div class="interaction-hint" id="hint">Press <kbd>E</kbd> to interact</div>
+    <!-- Challenge timer (time trials and smoothie deliveries) -->
+    <div id="challengeHud" class="challenge-hud hidden" role="status" aria-live="off">
+      <span id="challengeName" class="ch-name">TIME TRIAL</span>
+      <span id="challengeTime" class="ch-time">0:00.0</span>
+      <span id="challengeStep" class="ch-step"></span>
+    </div>
+    <!-- Banter: short partner lines that don't stop play -->
+    <div id="banter" class="banter hidden" aria-live="polite"><b id="banterWho"></b> <span id="banterText"></span></div>
 
     <!-- Bottom-Right Ability Controls -->
     <div class="bottom-right">
       <div class="ability-stack">
         <button id="memoryBtn" class="secondary-action-btn" title="Open Memory Reconstruction Log (R)">
-          📸 MEMORY LOG <kbd>R</kbd>
+          📸 NOTEBOOK <kbd>R</kbd>
         </button>
         <button id="visionBtn" class="vision-button">
           <span class="vision-eye" id="abilityIcon">◉</span>
@@ -161,33 +168,47 @@
         <button class="mob-btn small" data-action="board" aria-label="Case board">📋</button>
         <button class="mob-btn small foot-only" id="mobSwitch" data-action="switch" aria-label="Switch partner">⇄</button>
         <button class="mob-btn small drive-only" data-action="horn" aria-label="Horn">📯</button>
+        <button class="mob-btn small drive-only" data-action="radio" aria-label="Radio: next station">📻</button>
         <button class="mob-btn yellow foot-only" id="mobAbility" data-action="ability" aria-label="Vision or Sniffer">◉</button>
         <button class="mob-btn drive-only" data-hold="drift" aria-label="Handbrake drift">⤾</button>
         <button class="mob-btn primary big" data-action="interact" aria-label="Interact">E</button>
       </div>
     </div>
 
-    <!-- Memory Reconstruction Overlay (R) -->
-    <div id="visionOverlay" class="vision-overlay hidden">
-      <div class="vision-header">
-        <span>MEMORY RECONSTRUCTION ARCHIVE</span>
-        <span id="visionStage">SHAWN'S RECALL · 01</span>
-      </div>
-      <div class="vision-content">
-        <div class="vision-label" id="visionLocation">STEARNS WHARF</div>
-        <h1 id="visionHeadline">Something isn't right.</h1>
-        <p id="visionDescription">Review the micro-details you've spotted across Santa Barbara.</p>
-        <div id="visionClue" class="memory-clue">Inspect clues in the 3D scene to lock them into Shawn's photographic memory.</div>
-        <div id="visionGusNote" class="gus-note hidden"></div>
-        <div class="vision-controls">
-          <button id="visionPrev">← PREVIOUS DETAIL</button>
-          <span id="visionCount">1 / 6</span>
-          <button id="visionNext">NEXT DETAIL →</button>
+    <!-- Case Notebook (R): Polaroids, reconstructed timeline, Gus's notes -->
+    <div id="visionOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nbTitle">
+      <div class="notebook-modal panel">
+        <div class="modal-header">
+          <div>
+            <div class="eyebrow">PSYCH CASE NOTEBOOK</div>
+            <h2 id="nbTitle">The Wharf of Wall Street</h2>
+          </div>
+          <button id="closeNotebook" class="close-x" aria-label="Close notebook">✕</button>
         </div>
-        <button id="closeVision" class="close-vision">RETURN TO SANTA BARBARA <kbd>ESC</kbd></button>
+        <div class="nb-tabs" id="nbTabs" role="tablist">
+          <button data-tab="photos" role="tab">📸 Photos <b id="nbCountPhotos">0</b></button>
+          <button data-tab="timeline" role="tab">🕑 Timeline <b id="nbCountTimeline">0/8</b></button>
+          <button data-tab="gus" role="tab">🧪 Gus's notes <b id="nbCountGus">0</b></button>
+        </div>
+        <div class="nb-body" id="nbBody"></div>
       </div>
-      <div class="vision-footer">MEMORY ISN'T MAGIC. IT'S WHAT YOU CHOOSE TO NOTICE.</div>
     </div>
+
+    <!-- Shawn's Vision timeline scrubber (2:10–2:25 PM) -->
+    <div id="timelineBar" class="timeline-bar panel hidden">
+      <button id="timelinePlay" class="tl-play" aria-label="Pause the timeline">❚❚</button>
+      <div class="tl-main">
+        <div class="tl-top"><b id="timelineClock">2:10:00 PM</b><span id="timelineEvent"></span></div>
+        <div class="tl-track">
+          <div class="tl-ticks" id="timelineTicks"></div>
+          <input type="range" id="timelineRange" min="0" max="1000" step="1" value="0" aria-label="Scrub the 2:10 to 2:25 PM memory">
+        </div>
+        <div class="tl-ends"><span>2:10 PM</span><span>Tap a glint to snap it</span><span>2:25 PM</span></div>
+      </div>
+    </div>
+
+    <!-- Gus's nearest scent trail -->
+    <div id="scentChip" class="scent-chip panel hidden" role="status"><i id="scentChipDot" class="scent-dot"></i><span id="scentChipText"></span></div>
 
     <!-- Interactive Evidence Corkboard Overlay (B) -->
     <div id="boardOverlay" class="modal-backdrop hidden">
@@ -195,7 +216,7 @@
         <div class="modal-header">
           <div>
             <div class="eyebrow">PSYCH CASE BOARD · RED STRING DEDUCTIONS</div>
-            <h2>The Wharf of Wall Street</h2>
+            <h2 id="boardTitle">The Wharf of Wall Street</h2>
           </div>
           <div class="board-header-right">
             <span class="board-stat" id="boardStat">0 / 3 Deductions Solved</span>
@@ -203,30 +224,68 @@
           </div>
         </div>
 
-        <div class="board-layout">
-          <div class="board-column">
-            <h3>DISCOVERED EVIDENCE <small>(Select 2 clues to connect)</small></h3>
-            <div id="boardCluesList" class="board-clues-grid"></div>
-            <div class="board-connect-bar">
-              <div id="selectedPairInfo" class="selected-pair">Pick two related clues to link a theory…</div>
-              <button id="btnLinkClues" class="btn-yellow" disabled>CONNECT CLUES</button>
+        <div class="cork-layout">
+          <div class="corkboard" id="corkboard" aria-label="Corkboard. Drag a card onto another to connect them, or tap two cards.">
+            <div class="cork-inner">
+              <svg class="cork-strings" viewBox="0 0 1000 640" width="1000" height="640" aria-hidden="true"></svg>
             </div>
+            <div class="cork-tools">
+              <button id="corkZoomOut" aria-label="Zoom out">−</button>
+              <button id="corkFit" aria-label="Fit board">⤢</button>
+              <button id="corkZoomIn" aria-label="Zoom in">+</button>
+            </div>
+            <div class="cork-hint" id="corkHint">Drag a card onto another to test a theory, or tap two cards.</div>
           </div>
 
-          <div class="board-column deductions-col">
-            <h3>SOLVED DEDUCTIONS</h3>
+          <div class="cork-side">
+            <h3>THEORIES</h3>
             <div id="deductionsList" class="deductions-list"></div>
-
-            <div class="suspects-box">
-              <h4>KEY SUSPECTS</h4>
-              <div id="suspectsList" class="suspects-mini"></div>
-            </div>
-
             <button id="btnStartReveal" class="btn-reveal hidden">
               ⚡ READY FOR THE PSYCHIC REVEAL! (Go to S.B.P.D. or Click)
             </button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Interrogation (talk to a suspect) -->
+    <div id="interrogation" class="interrogation hidden" role="dialog" aria-modal="true" aria-labelledby="ixName">
+      <div class="letterbox top"></div>
+      <div class="letterbox bottom"></div>
+      <div class="ix-panel panel">
+        <div class="ix-head">
+          <div class="dialogue-avatar" id="ixAvatar">V</div>
+          <div class="ix-who">
+            <div class="eyebrow">INTERROGATION</div>
+            <strong id="ixName">SUSPECT</strong>
+            <small id="ixRole"></small>
+          </div>
+          <div class="ix-meters">
+            <span class="ix-label">NERVES</span>
+            <div class="ix-stress-track"><div id="ixStress"></div></div>
+            <span class="ix-label">WRONG PRESENTS <b id="ixStrikes">○○○</b></span>
+          </div>
+        </div>
+        <div class="ix-statement-row">
+          <span class="ix-index" id="ixIndex">STATEMENT 1 / 3</span>
+          <span id="ixLieTag" class="ix-tag"></span>
+        </div>
+        <p id="ixStatement" class="ix-statement"></p>
+        <p id="ixReply" class="ix-reply hidden"></p>
+        <div class="ix-actions">
+          <button id="ixQuestion" class="btn-secondary-lg">NEXT QUESTION</button>
+          <button id="ixPress" class="btn-secondary-lg">PRESS</button>
+          <button id="ixPresent" class="btn-primary-lg">PRESENT EVIDENCE</button>
+          <button id="ixGus" class="btn-secondary-lg gus">GUS CUTS IN</button>
+          <button id="ixLeave" class="btn-secondary-lg">LEAVE</button>
+        </div>
+      </div>
+      <div id="ixPicker" class="ix-picker panel hidden">
+        <div class="modal-header">
+          <div><div class="eyebrow">PRESENT EVIDENCE</div><h2>Which card proves it?</h2></div>
+          <button id="ixPickerClose" class="close-x" aria-label="Close">✕</button>
+        </div>
+        <div id="ixPickerGrid" class="ix-picker-grid"></div>
       </div>
     </div>
 
@@ -256,8 +315,9 @@
           <div class="v-stat"><span class="v-label">DETECTIVE GRADE</span><strong id="vGrade">S</strong></div>
           <div class="v-stat"><span class="v-label">CLUES FOUND</span><strong id="vClues">6 / 6</strong></div>
           <div class="v-stat"><span class="v-label">PINEAPPLES</span><strong id="vPineapples">0 / 5</strong></div>
-          <div class="v-stat"><span class="v-label">PSYCHIC ACCURACY</span><strong id="vAccuracy">100%</strong></div>
+          <div class="v-stat"><span class="v-label">LIES CAUGHT</span><strong id="vAccuracy">100%</strong></div>
         </div>
+        <div class="rank-breakdown" id="rankBreakdown"></div>
         <div class="victory-actions">
           <button id="btnFreeRoam" class="btn-primary-lg">CONTINUE FREE ROAM (FIND PINEAPPLES)</button>
           <button id="btnReplayCase" class="btn-secondary-lg">REPLAY CASE FROM START</button>
@@ -312,12 +372,12 @@
       <div class="help-grid">
         <div><kbd>W A S D</kbd><b>Move / Drive</b><small>Walk Santa Barbara or cruise &amp; drift in the Blueberry.</small></div>
         <div><kbd>Mouse</kbd><b>Orbit &amp; Zoom</b><small>Click-drag to orbit camera, scroll wheel to zoom.</small></div>
-        <div><kbd>E</kbd><b>Interact</b><small>Examine clues, question suspects, grab pineapples, enter car.</small></div>
-        <div><kbd>V</kbd><b>Special Ability</b><small>Shawn's 3D Vision highlights micro-clues; Gus's Super Sniffer reveals scent trails!</small></div>
+        <div><kbd>E</kbd><b>Interact</b><small>Examine clues, grab pineapples, enter the car, go through doors (Psych office, S.B.P.D., cafe). Near Victor, Marina or Sal it starts an interrogation: Question, Press, or Present Evidence to catch a lie.</small></div>
+        <div><kbd>V</kbd><b>Special Ability</b><small>Shawn's Vision replays 2:10–2:25 as holograms; tap a glint to snap a Polaroid. Gus's Super Sniffer shows scent ribbons to follow.</small></div>
         <div><kbd>TAB</kbd><b>Switch Partner</b><small>Swap between Shawn &amp; Gus anytime—your partner follows automatically.</small></div>
-        <div><kbd>B</kbd><b>Evidence Board</b><small>Connect discovered clues with red string to unlock the Psychic Reveal.</small></div>
-        <div><kbd>H / SPC</kbd><b>Car Controls</b><small>Honk the Blueberry's horn (H) or handbrake drift (Space) while driving.</small></div>
-        <div><kbd>T / M / R</kbd><b>World &amp; Logs</b><small>Cycle Time of Day (T), open Map (M), or open Memory Log (R).</small></div>
+        <div><kbd>B</kbd><b>Evidence Board</b><small>Drag one Polaroid onto another (or tap two) to tie red string. Solve the 3 core theories to unlock the Psychic Reveal.</small></div>
+        <div><kbd>H / SPC</kbd><b>Car Controls</b><small>Honk the Blueberry's horn (H), handbrake drift (Space) or change the radio station (Q) while driving. Drive through a gold ring to start a time trial.</small></div>
+        <div><kbd>T / M / R</kbd><b>World &amp; Logs</b><small>Skip ahead in the day (T), open the Map (M), or the Case Notebook (R).</small></div>
         <div><kbd>P / ESC</kbd><b>Pause &amp; Settings</b><small>Pause any time. Settings has graphics quality, music and SFX volume, reduce motion and haptics.</small></div>
         <div><kbd>🎮</kbd><b>Gamepad</b><small>Left stick move · right stick camera · A interact · X ability · Y switch · RB board · LB memory · RT/LT gas/brake · B handbrake · Start pause.</small></div>
         <div><kbd>📱</kbd><b>Touch</b><small>Left thumb joystick moves. Drag the scene to look around. E interacts; ◉ is Vision or Sniffer.</small></div>
@@ -329,6 +389,30 @@
     </div>
 
     <!-- Pause Menu -->
+    <!-- Chooser (interrogation room: who to bring in) -->
+    <div id="choiceOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="choiceTitle">
+      <div class="menu-modal panel">
+        <div class="eyebrow" id="choiceEyebrow">INTERROGATION ROOM</div>
+        <h2 id="choiceTitle">Who do you bring in?</h2>
+        <div class="menu-list" id="choiceList"></div>
+        <button id="choiceCancel" class="choice-cancel">NOT NOW</button>
+      </div>
+    </div>
+
+    <!-- Best times (local to this device) -->
+    <div id="timesOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="timesTitle">
+      <div class="menu-modal panel">
+        <div class="eyebrow">BLUEBERRY CHALLENGES</div>
+        <h2 id="timesTitle">Best times</h2>
+        <div id="timesList" class="times-list"></div>
+        <p class="menu-note">Drive through a gold ring to start a time trial. Ask at the Harbor Breeze counter for a smoothie delivery. Times stay on this device.</p>
+        <button id="closeTimes" class="choice-cancel">CLOSE</button>
+      </div>
+    </div>
+
+    <!-- Door fade between outdoors and interiors -->
+    <div id="doorFade" class="door-fade" aria-hidden="true"></div>
+
     <div id="pauseOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <div class="menu-modal panel">
         <div class="eyebrow">CASE ON HOLD</div>
@@ -337,6 +421,7 @@
           <button id="btnResume" class="btn-primary-lg">RESUME</button>
           <button id="btnPauseSettings" class="btn-secondary-lg">SETTINGS</button>
           <button id="btnPauseHelp" class="btn-secondary-lg">CONTROLS</button>
+          <button id="btnPauseTimes" class="btn-secondary-lg">BEST TIMES</button>
           <button id="btnRestartEpisode" class="btn-secondary-lg">RESTART EPISODE</button>
           <button id="btnQuitTitle" class="btn-secondary-lg">QUIT TO TITLE</button>
         </div>

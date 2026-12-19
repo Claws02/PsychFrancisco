@@ -1,5 +1,5 @@
 // Engine shell: renderer, quality presets, resize, WebGL fallback, context loss, crash banner, pause hooks.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 import { QUALITY } from './settings.js';
 
 export const DPR_CAP = 2;

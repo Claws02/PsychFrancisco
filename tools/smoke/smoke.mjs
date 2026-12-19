@@ -23,6 +23,8 @@ function rewrite(dir) {
     if (!p.endsWith('.js') && !p.endsWith('.mjs')) continue;
     let s = fs.readFileSync(p, 'utf8');
     s = s.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/three@[\d.]+\/build\/three\.module\.js/g, pathToFileURL(shimPath).href);
+    s = s.replace(/from 'three'/g, `from '${pathToFileURL(shimPath).href}'`);
+    s = s.replace(/from 'three\/addons\//g, `from '${pathToFileURL(addonsShim).href}`);
     s = s.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/three@[\d.]+\/examples\/jsm\//g, pathToFileURL(addonsShim).href);
     fs.writeFileSync(p, s);
   }
@@ -33,7 +35,7 @@ fs.mkdirSync(path.join(work, 'node_modules'), { recursive: true });
 fs.symlinkSync(path.join(here, 'node_modules/three'), path.join(work, 'node_modules/three'));
 
 const html = fs.readFileSync(path.join(work, 'index.html'), 'utf8');
-const dom = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true, runScripts: 'outside-only' });
+const dom = new JSDOM(html, { url: 'http://localhost/?debug=1' + (process.env.URLQ || ''), pretendToBeVisual: true, runScripts: 'outside-only' });
 const { window } = dom;
 const errors = [];
 const g = globalThis;

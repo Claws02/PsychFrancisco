@@ -25,7 +25,7 @@ export function createMenus({ settings, onSettingsChange, onResume, onRestart, o
     const notes = {
       low: 'Low turns off shadows and effects for older phones and long battery life.',
       medium: 'Medium keeps phones at a steady frame rate.',
-      high: 'High adds sharper shadows and full effects. Best on laptops and recent phones.'
+      high: 'High adds bloom, sharper shadows and textures. Best on laptops and recent phones. Texture detail and lamp lights update on the next load.'
     };
     $('qualityNote').textContent = notes[settings.quality] || '';
   }
