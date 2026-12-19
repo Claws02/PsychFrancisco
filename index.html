@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b38">
+  <title>Psych: Santa Barbara — Prototype</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="game">
+    <canvas id="scene" aria-label="Playable Santa Barbara game scene"></canvas>
+    <div class="topbar">
+      <div class="brand"><span class="pineapple">🍍</span><div><strong>PSYCH</strong><small>SANTA BARBARA • FIELD TEST</small></div></div>
+      <div class="case-chip"><span class="live-dot"></span><span id="caseLabel">CASE 01 · THE MISSING NECKLACE</span></div>
+      <div class="top-actions"><button id="mapBtn" class="icon-btn" title="Toggle map">MAP <kbd>M</kbd></button><button id="helpBtn" class="icon-btn" title="Controls">?</button></div>
+    </div>
+
+    <div class="mission-card panel">
+      <div class="eyebrow">CURRENT OBJECTIVE</div>
+      <h2 id="objectiveTitle">Check out the pier</h2>
+      <p id="objectiveText">Chief Vick needs a favor. Head to the Santa Barbara pier and see what you can find.</p>
+      <div class="progress-track"><div id="progressFill"></div></div>
+      <div class="objective-foot"><span id="progressText">0 / 3 clues</span><span id="episodeTag">EPISODE 01</span></div>
+    </div>
+
+    <div class="character-card panel">
+      <div class="portrait" id="portrait">S</div>
+      <div><div class="eyebrow">PLAYING AS</div><strong id="characterName">SHAWN SPENCER</strong><small id="characterTrait">Sharp eyes · questionable methods</small></div>
+      <button id="switchBtn" class="switch-btn">SWITCH <kbd>TAB</kbd></button>
+    </div>
+
+    <div class="interaction-hint" id="hint">Walk up to something interesting and press <kbd>E</kbd></div>
+
+    <div class="bottom-left">
+      <div class="status-pill"><span class="status-dot"></span><span id="modeLabel">ON FOOT</span></div>
+      <div class="status-pill">BLUEBERRY <span class="car-health">● ● ●</span></div>
+    </div>
+
+    <div class="bottom-right">
+      <button id="visionBtn" class="vision-button"><span class="vision-eye">◉</span><span><b>SHAWN'S VISION</b><small>REPLAY THE MOMENT <kbd>V</kbd></small></span><span class="vision-ready">READY</span></button>
+      <div class="control-note">WASD MOVE · E INTERACT · TAB SWITCH · V VISION</div>
+    </div>
+
+    <div id="visionOverlay" class="vision-overlay hidden">
+      <div class="vision-header"><span>MEMORY RECONSTRUCTION</span><span id="visionStage">SHAWN'S RECALL · 01</span></div>
+      <div class="vision-content">
+        <div class="vision-label">A DETAIL YOU NOTICED</div>
+        <h1 id="visionHeadline">Something isn't right.</h1>
+        <p id="visionDescription">Replay the moment. Look closely and decide which detail matters.</p>
+        <div id="visionClue" class="memory-clue">A glint of blue catches the afternoon light.</div>
+        <div class="vision-controls"><button id="visionPrev">← PREVIOUS DETAIL</button><span id="visionCount">1 / 3</span><button id="visionNext">NEXT DETAIL →</button></div>
+        <button id="closeVision" class="close-vision">RETURN TO THE SCENE <kbd>V</kbd></button>
+      </div>
+      <div class="vision-footer">MEMORY ISN'T MAGIC. IT'S WHAT YOU CHOOSE TO NOTICE.</div>
+    </div>
+
+    <div id="mapOverlay" class="map-overlay hidden panel">
+      <div class="map-title"><div><div class="eyebrow">CITY GUIDE</div><h2>Santa Barbara</h2></div><button id="closeMap">✕</button></div>
+      <div class="mini-map">
+        <div class="map-water"></div><div class="map-road road-a"></div><div class="map-road road-b"></div><div class="map-road road-c"></div>
+        <span class="map-pin pin-pier">PIER</span><span class="map-pin pin-office">PSYCH</span><span class="map-pin pin-you">YOU</span>
+      </div>
+      <p class="map-help">Explore the waterfront, downtown blocks, and Psych office. The yellow marker is your current objective.</p>
+      <div class="map-legend"><span>● Shawn</span><span>◆ Objective</span><span>● Psych office</span></div>
+    </div>
+
+    <div id="dialogue" class="dialogue panel hidden">
+      <div class="dialogue-speaker" id="speaker">GUS</div>
+      <p id="dialogueText"></p>
+      <button id="dialogueContinue">GOT IT <kbd>ENTER</kbd></button>
+    </div>
+
+    <div id="helpOverlay" class="help-overlay hidden panel">
+      <button id="closeHelp" class="close-help">✕</button><div class="eyebrow">FIELD GUIDE</div><h2>How to play</h2>
+      <div class="help-grid">
+        <div><kbd>W A S D</kbd><b>Move / drive</b><small>Explore the neighborhood or cruise in the Blueberry.</small></div>
+        <div><kbd>E</kbd><b>Interact</b><small>Talk to people, inspect clues, and enter the car.</small></div>
+        <div><kbd>V</kbd><b>Shawn's vision</b><small>Replay a memory and inspect details you may have missed.</small></div>
+        <div><kbd>TAB</kbd><b>Switch characters</b><small>Swap between Shawn and Gus for different observations.</small></div>
+        <div><kbd>M</kbd><b>City map</b><small>Check the local landmarks and your position.</small></div>
+      </div>
+      <p class="help-tip">Prototype tip: collect three clues at the pier, then return to Gus and compare what you found.</p>
+    </div>
+
+    <div id="toast" class="toast"></div>
+  </div>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
