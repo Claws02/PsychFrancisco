@@ -1,0 +1,14 @@
+{
+  "name": "psych-sb-smoke",
+  "private": true,
+  "description": "Dev-only headless checks. The game itself has no build step and no dependencies.",
+  "type": "module",
+  "scripts": {
+    "smoke": "node smoke.mjs ../..",
+    "test": "node run-all.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3",
+    "three": "0.160.0"
+  }
+}

@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'self'; form-action 'none'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#172b38">
   <title>Psych: Santa Barbara — 3D Detective Adventure</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍍</text></svg>">
@@ -48,6 +51,7 @@
         <div class="title-actions">
           <button id="btnStartGame" class="btn-primary-lg">START INVESTIGATION</button>
           <button id="btnContinueGame" class="btn-secondary-lg hidden">CONTINUE SAVED CASE</button>
+          <button id="btnTitleSettings" class="btn-secondary-lg">SETTINGS</button>
         </div>
         <div class="title-hints">
           <span><kbd>WASD</kbd> Move / Drive</span>
@@ -84,6 +88,7 @@
         <button id="audioBtn" class="icon-btn" title="Toggle Sound &amp; Music">🔊</button>
         <button id="mapBtn" class="icon-btn" title="Toggle City Map (M)">MAP <kbd>M</kbd></button>
         <button id="helpBtn" class="icon-btn" title="Controls &amp; Guide (?)">?</button>
+        <button id="pauseBtn" class="icon-btn pause-btn" title="Pause (P / Esc)" aria-label="Pause">❚❚</button>
       </div>
     </header>
 
@@ -148,14 +153,17 @@
 
     <!-- Mobile Touch Controls (auto-shown on touch devices) -->
     <div id="mobileControls" class="mobile-controls hidden">
-      <div id="joystickZone" class="joystick-zone">
+      <div id="joystickZone" class="joystick-zone" aria-label="Move">
         <div id="joystickKnob" class="joystick-knob"></div>
       </div>
       <div class="mobile-buttons">
-        <button id="mobInteract" class="mob-btn primary">E</button>
-        <button id="mobAbility" class="mob-btn yellow">◉</button>
-        <button id="mobSwitch" class="mob-btn">⇄</button>
-        <button id="mobBoard" class="mob-btn">📋</button>
+        <button class="mob-btn small" data-action="memory" aria-label="Memory log">📸</button>
+        <button class="mob-btn small" data-action="board" aria-label="Case board">📋</button>
+        <button class="mob-btn small foot-only" id="mobSwitch" data-action="switch" aria-label="Switch partner">⇄</button>
+        <button class="mob-btn small drive-only" data-action="horn" aria-label="Horn">📯</button>
+        <button class="mob-btn yellow foot-only" id="mobAbility" data-action="ability" aria-label="Vision or Sniffer">◉</button>
+        <button class="mob-btn drive-only" data-hold="drift" aria-label="Handbrake drift">⤾</button>
+        <button class="mob-btn primary big" data-action="interact" aria-label="Interact">E</button>
       </div>
     </div>
 
@@ -310,11 +318,86 @@
         <div><kbd>B</kbd><b>Evidence Board</b><small>Connect discovered clues with red string to unlock the Psychic Reveal.</small></div>
         <div><kbd>H / SPC</kbd><b>Car Controls</b><small>Honk the Blueberry's horn (H) or handbrake drift (Space) while driving.</small></div>
         <div><kbd>T / M / R</kbd><b>World &amp; Logs</b><small>Cycle Time of Day (T), open Map (M), or open Memory Log (R).</small></div>
+        <div><kbd>P / ESC</kbd><b>Pause &amp; Settings</b><small>Pause any time. Settings has graphics quality, music and SFX volume, reduce motion and haptics.</small></div>
+        <div><kbd>🎮</kbd><b>Gamepad</b><small>Left stick move · right stick camera · A interact · X ability · Y switch · RB board · LB memory · RT/LT gas/brake · B handbrake · Start pause.</small></div>
+        <div><kbd>📱</kbd><b>Touch</b><small>Left thumb joystick moves. Drag the scene to look around. E interacts; ◉ is Vision or Sniffer.</small></div>
       </div>
       <div class="help-footer-row">
         <p class="help-tip">Tip: Switch to Gus near clues and suspects—his Super Sniffer and research unlock extra angles Shawn misses!</p>
         <button id="btnResetSave" class="btn-danger-sm">Reset Save</button>
       </div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pauseOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <div class="menu-modal panel">
+        <div class="eyebrow">CASE ON HOLD</div>
+        <h2 id="pauseTitle">Paused</h2>
+        <div class="menu-list">
+          <button id="btnResume" class="btn-primary-lg">RESUME</button>
+          <button id="btnPauseSettings" class="btn-secondary-lg">SETTINGS</button>
+          <button id="btnPauseHelp" class="btn-secondary-lg">CONTROLS</button>
+          <button id="btnRestartEpisode" class="btn-secondary-lg">RESTART EPISODE</button>
+          <button id="btnQuitTitle" class="btn-secondary-lg">QUIT TO TITLE</button>
+        </div>
+        <p class="menu-note">Progress saves automatically after every clue, deduction and pineapple.</p>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div id="settingsOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="menu-modal settings-modal panel">
+        <div class="modal-header">
+          <div>
+            <div class="eyebrow">PSYCH AGENCY PREFERENCES</div>
+            <h2 id="settingsTitle">Settings</h2>
+          </div>
+          <button id="closeSettings" class="close-x" aria-label="Close settings">✕</button>
+        </div>
+        <div class="settings-grid">
+          <div class="setting-row">
+            <span class="setting-label">Graphics quality</span>
+            <div class="segmented" id="qualitySeg" role="radiogroup" aria-label="Graphics quality">
+              <button data-q="low" role="radio">Low</button>
+              <button data-q="medium" role="radio">Medium</button>
+              <button data-q="high" role="radio">High</button>
+            </div>
+          </div>
+          <label class="setting-row"><span class="setting-label">Music volume <b id="musicVal">60%</b></span><input type="range" id="musicVol" min="0" max="100" step="5"></label>
+          <label class="setting-row"><span class="setting-label">Sound effects <b id="sfxVal">85%</b></span><input type="range" id="sfxVol" min="0" max="100" step="5"></label>
+          <label class="setting-row"><span class="setting-label">Camera sensitivity <b id="camVal">100%</b></span><input type="range" id="camSens" min="40" max="200" step="10"></label>
+          <label class="setting-row toggle"><span class="setting-label">Mute all sound</span><input type="checkbox" id="muteAll"></label>
+          <label class="setting-row toggle"><span class="setting-label">Reduce motion <small>Calmer camera, no flashes or shake</small></span><input type="checkbox" id="reduceMotion"></label>
+          <label class="setting-row toggle"><span class="setting-label">Haptics <small>Vibration on supported phones</small></span><input type="checkbox" id="hapticsOn"></label>
+          <label class="setting-row toggle"><span class="setting-label">Invert camera Y</span><input type="checkbox" id="invertY"></label>
+        </div>
+        <p class="menu-note" id="qualityNote">Medium keeps phones at a steady frame rate.</p>
+      </div>
+    </div>
+
+    <!-- WebGL unavailable -->
+    <div id="webglFallback" class="fallback-screen hidden" role="alert">
+      <div class="menu-modal panel">
+        <div class="eyebrow">3D GRAPHICS UNAVAILABLE</div>
+        <h2>This browser can't start 3D right now</h2>
+        <p>Psych: Santa Barbara needs WebGL. Try Safari or Chrome with hardware acceleration turned on, close other heavy tabs, then reload.</p>
+        <button id="webglReload" class="btn-primary-lg">RELOAD</button>
+      </div>
+    </div>
+
+    <!-- GPU context lost (iOS memory pressure) -->
+    <div id="contextLost" class="fallback-screen hidden" role="status">
+      <div class="menu-modal panel">
+        <div class="eyebrow">GRAPHICS PAUSED</div>
+        <h2>Restoring the scene…</h2>
+        <p>Your phone reclaimed graphics memory. The game picks up where you left off once it's back.</p>
+      </div>
+    </div>
+
+    <!-- Crash banner -->
+    <div id="crashBanner" class="crash-banner hidden" role="alert">
+      <span id="crashText">Something went wrong.</span>
+      <button id="crashReload" class="btn-yellow">RELOAD</button>
     </div>
 
     <!-- Toast Notification -->

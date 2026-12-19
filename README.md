@@ -20,23 +20,27 @@ A full-featured, stylized 3D open-world browser detective game inspired by *Psyc
 - **Procedural Web Audio Engine**: Toggleable coastal detective soundtrack + custom synthesized SFX (footsteps, engine purr, horn, vision flash chime, clue stinger, pineapple fanfare) with zero external audio files.
 - **Live Radar Mini-Map & Full GPS Map (`M`)**, **Mouse Orbit/Zoom Camera**, **Auto-Save (`localStorage`)**, and **Mobile Touch Controls**.
 
-## 🚀 Deploy to GitHub Pages (2 Minutes)
+## 🚀 Deploy to GitHub Pages
 
-1. Unzip this archive and upload **all files and folders** (`index.html`, `styles.css`, `.nojekyll`, `README.md`, and the `js/` folder) to the root of a GitHub repository.
-2. Go to **Settings → Pages** in your GitHub repository.
-3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Select `main` and `/ (root)`, then click **Save**.
-5. Wait ~1 minute and open your live GitHub Pages URL!
+The repo is already set up: **Settings → Pages → Deploy from a branch → `main` / root**. Every merge to `main` goes live in about a minute. All paths are relative and there is no build step, so it also works from any static host or a subfolder.
 
 ## 💻 Run Locally
 
-Because the game uses ES modules, serve the folder over HTTP:
+ES modules need HTTP, not `file://`:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000>.
+Open <http://localhost:8000>. To try it on your phone, use `http://<your-laptop-ip>:8000` on the same Wi-Fi.
+
+## ✅ Tests (dev only)
+
+```bash
+cd tools/smoke && npm install && npm test
+```
+
+A headless check (jsdom + stubbed WebGL) that loads every module, starts a case, drives the menus, pause, gamepad and save migration, and fails on any console error. It doesn't render pixels; look at the game on a real device for visuals.
 
 ## 🎮 Controls
 
@@ -52,4 +56,14 @@ Then open <http://localhost:8000>.
 | `M` | Expand City GPS Map |
 | `T` | Cycle Time of Day (Afternoon / Sunset / Twilight) |
 | `H` / `SPACE` | Honk Blueberry horn / Handbrake drift (while driving) |
-| `ESC` | Close overlays |
+| `P` / `ESC` | Pause menu (Esc closes an open overlay first) |
+| Gamepad | Left stick move · right stick camera · A interact · X ability · Y switch · RB board · LB memory · RT/LT gas/brake · B handbrake · Start pause |
+| Touch | Left-thumb joystick · drag the scene to look · E interact · ◉ ability · ⇄ switch · 📋 board · 📸 memory (horn and handbrake appear while driving) |
+
+## ⚙️ Settings
+
+Graphics quality (Low / Medium / High; phones start on Medium), music and SFX volume, mute, reduce motion, haptics, camera sensitivity and invert Y. Settings are kept separately from case progress.
+
+## 🗺️ Roadmap
+
+The 8-pillar upgrade is tracked in [`docs/ROADMAP.md`](docs/ROADMAP.md). Developer notes are in [`CLAUDE.md`](CLAUDE.md); credits in [`CREDITS.md`](CREDITS.md).

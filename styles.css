@@ -1179,3 +1179,169 @@ h2 {
   .vision-ready { display: none; }
   .help-grid { grid-template-columns: 1fr; }
 }
+
+/* =====================================================================
+   FOUNDATION (phase 1): safe areas, pause/settings menus, fallbacks,
+   touch layout, reduce motion. Later phases append below this block.
+   ===================================================================== */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
+
+html, body { overscroll-behavior: none; }
+#scene { touch-action: none; }
+
+/* Keep every HUD element out of the notch, the Dynamic Island and the home indicator. */
+.topbar { left: calc(18px + var(--safe-l)); right: calc(18px + var(--safe-r)); top: calc(14px + var(--safe-t)); }
+.mission-card { left: calc(18px + var(--safe-l)); top: calc(74px + var(--safe-t)); }
+.corner-minimap { right: calc(18px + var(--safe-r)); top: calc(74px + var(--safe-t)); }
+.bottom-left { left: calc(18px + var(--safe-l)); bottom: calc(84px + var(--safe-b)); }
+.character-card { left: calc(18px + var(--safe-l)); bottom: calc(18px + var(--safe-b)); }
+.bottom-right { right: calc(18px + var(--safe-r)); bottom: calc(18px + var(--safe-b)); }
+.map-overlay { right: calc(18px + var(--safe-r)); top: calc(74px + var(--safe-t)); }
+.toast { top: calc(72px + var(--safe-t)); }
+.dialogue { bottom: calc(22px + var(--safe-b)); }
+.modal-backdrop, .title-overlay {
+  padding: calc(18px + var(--safe-t)) calc(18px + var(--safe-r)) calc(18px + var(--safe-b)) calc(18px + var(--safe-l));
+}
+.mobile-controls {
+  inset: auto 0 calc(14px + var(--safe-b)) 0;
+  padding: 0 calc(16px + var(--safe-r)) 0 calc(16px + var(--safe-l));
+}
+
+/* Pause + Settings */
+#pauseOverlay { z-index: 22; }
+#settingsOverlay { z-index: 24; }
+.menu-modal {
+  width: min(440px, 94vw);
+  max-height: calc(100dvh - 36px - var(--safe-t) - var(--safe-b));
+  overflow-y: auto;
+  padding: 24px 24px 20px;
+  text-align: center;
+}
+.menu-modal h2 { font: 900 34px/1 'Barlow Condensed', sans-serif; letter-spacing: 0.6px; margin: 6px 0 16px; }
+.menu-modal p { font-size: 14px; line-height: 1.55; color: #d3e1df; }
+.menu-list { display: grid; gap: 10px; }
+.menu-list button { width: 100%; min-height: 48px; }
+.menu-note { font-size: 12px !important; color: var(--muted) !important; margin: 14px 0 0; }
+.pause-btn { min-width: 44px; min-height: 36px; letter-spacing: -1px; }
+
+.settings-modal { width: min(520px, 94vw); text-align: left; }
+.settings-modal .modal-header { margin-bottom: 8px; }
+.settings-grid { display: grid; gap: 4px; }
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 48px;
+  padding: 6px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 15px;
+  cursor: pointer;
+}
+.setting-label { display: flex; flex-direction: column; gap: 2px; }
+.setting-label b { color: var(--yellow); font-size: 13px; }
+.setting-label small { color: var(--muted); font-size: 12px; }
+.setting-row input[type='range'] { width: min(220px, 45vw); accent-color: var(--yellow); height: 28px; }
+.setting-row input[type='checkbox'] { width: 26px; height: 26px; accent-color: var(--yellow); flex: none; }
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.segmented button {
+  min-width: 70px;
+  min-height: 44px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6efee;
+  font: 800 14px 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.8px;
+}
+.segmented button.on { background: var(--yellow); color: var(--ink); }
+
+/* Fallback + crash */
+.fallback-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(9, 20, 28, 0.92);
+}
+.crash-banner {
+  position: absolute;
+  z-index: 40;
+  left: 50%;
+  top: calc(12px + var(--safe-t));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, 94vw);
+  padding: 10px 12px 10px 16px;
+  border-radius: 12px;
+  background: #5a1f1a;
+  border: 1px solid #ef765e;
+  font-size: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+.crash-banner .btn-yellow { min-height: 40px; }
+
+/* Touch layout: the on-screen buttons replace the desktop ability bar and character card. */
+.mob-btn { width: 56px; height: 56px; font-size: 20px; touch-action: none; }
+.mob-btn.small { width: 48px; height: 48px; font-size: 18px; }
+.mob-btn.big { width: 72px; height: 72px; font-size: 24px; }
+.mob-btn.held, .mob-btn:active { filter: brightness(1.25); transform: scale(0.96); }
+.mob-btn.active-ability { box-shadow: 0 0 0 3px #fff, 0 0 18px rgba(244, 200, 74, 0.8); }
+.mobile-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  align-items: end;
+  justify-items: center;
+  gap: 10px;
+}
+.joystick-zone { width: 128px; height: 128px; }
+.joystick-knob { left: 40px; top: 40px; }
+body:not(.is-driving) .drive-only,
+body.is-driving .foot-only { display: none; }
+
+body.is-touch .bottom-right,
+body.is-touch .character-card,
+body.is-touch .bottom-left,
+body.is-touch .control-note,
+body.is-touch #helpBtn kbd,
+body.is-touch .icon-btn kbd { display: none; }
+body.is-touch .interaction-hint { bottom: calc(150px + var(--safe-b)); }
+body.is-touch .dialogue { bottom: calc(150px + var(--safe-b)); }
+body.is-touch .icon-btn { min-height: 40px; min-width: 40px; }
+
+@media (max-width: 650px) {
+  .topbar { left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); top: calc(10px + var(--safe-t)); }
+  .mission-card { left: calc(10px + var(--safe-l)); top: calc(60px + var(--safe-t)); }
+  .bottom-left { left: calc(10px + var(--safe-l)); bottom: calc(76px + var(--safe-b)); }
+  .character-card { left: calc(10px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); }
+  .bottom-right { right: calc(10px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); }
+}
+
+/* Phones in landscape: compact the mission card so the joystick and buttons have room. */
+@media (max-height: 500px) {
+  .mission-card { width: 230px; padding: 10px 12px; }
+  .mission-card p { display: none; }
+  .mission-card h2 { font-size: 18px; margin: 4px 0 6px; }
+  .title-card { padding: 18px 20px; }
+  .title-tagline, .title-hints { display: none; }
+  .title-logo { font-size: 54px; }
+  body.is-touch .dialogue { bottom: calc(12px + var(--safe-b)); width: min(560px, 60vw); }
+  .menu-modal h2 { font-size: 26px; margin-bottom: 10px; }
+}
+
+/* Reduce motion: from the in-game setting or the OS. */
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}

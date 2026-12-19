@@ -4,21 +4,28 @@ import { CLUES, DEDUCTIONS, PINEAPPLES, SUSPECTS, REVEAL_STEPS } from './caseDat
 import { createCharacter, animateCharacter, createBlueberry } from './characters.js';
 import { buildSantaBarbaraWorld } from './world.js';
 import { MiniMapRenderer } from './minimap.js';
+import { createRenderer, applyQuality, watchContextLoss, installCrashHandler, watchVisibility } from './engine.js';
+import { loadSettings, saveSettings, isTouchDevice, haptic } from './settings.js';
+import { loadSave, writeSave, hasSave as saveExists, clearEpisode, emptySave } from './save.js';
+import { createInput } from './input.js';
+import { createMenus } from './menus.js';
+import { CAST } from './cast.js';
 
-const SAVE_KEY = 'psych_sb_save_v2';
+const EPISODE_ID = 'ep1';
+// Escape data before it joins an HTML string (all text is ours today; this keeps it safe if that changes).
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const settings = loadSettings();
+installCrashHandler();
 
 // ============================================
 // THREE.JS SCENE SETUP
 // ============================================
 const canvas = document.querySelector('#scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+const renderer = createRenderer(canvas);
+if (!renderer) {
+  // The fallback screen is showing; stop here instead of leaving a dead Start button.
+  throw new Error('WebGL unavailable');
+}
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 280);
@@ -40,6 +47,7 @@ sunLight.shadow.camera.near = 1;
 sunLight.shadow.camera.far = 160;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
+let quality = applyQuality(renderer, sunLight, settings.quality);
 
 // Build Santa Barbara World
 const world = buildSantaBarbaraWorld(scene, CLUES, PINEAPPLES);
@@ -111,7 +119,7 @@ function applyTimeOfDay() {
     l.bulbMat.emissiveIntensity = t.lampInt > 0 ? 1.4 : 0.45;
   });
   car.userData.headBeam.intensity = t.headBeam;
-  document.getElementById('timeBtn').innerHTML = `${t.icon} <span id="timeLabel">${t.name}</span>`;
+  document.getElementById('timeBtn').innerHTML = `${esc(t.icon)} <span id="timeLabel">${esc(t.name)}</span>`;
 }
 
 // ============================================
@@ -148,9 +156,9 @@ scene.add(car);
 const NPCS = [
   {
     id: 'vick',
-    name: 'CHIEF KAREN VICK',
-    role: 'Chief of Police · S.B.P.D.',
-    avatar: 'V',
+    name: CAST.vick.name,
+    role: CAST.vick.role,
+    avatar: CAST.vick.avatar,
     x: 40.5,
     z: -4.2,
     rotY: -0.4,
@@ -158,9 +166,9 @@ const NPCS = [
   },
   {
     id: 'lassie',
-    name: 'DET. CARLTON LASSITER',
-    role: 'Head Detective · S.B.P.D.',
-    avatar: 'L',
+    name: CAST.lassie.name,
+    role: CAST.lassie.role,
+    avatar: CAST.lassie.avatar,
     x: 44.2,
     z: -4.6,
     rotY: -0.7,
@@ -168,9 +176,9 @@ const NPCS = [
   },
   {
     id: 'juliet',
-    name: 'DET. JULIET O\'HARA',
-    role: 'Junior Detective · S.B.P.D.',
-    avatar: 'J',
+    name: CAST.juliet.name,
+    role: CAST.juliet.role,
+    avatar: CAST.juliet.avatar,
     x: 42.4,
     z: -2.2,
     rotY: -0.2,
@@ -178,9 +186,9 @@ const NPCS = [
   },
   {
     id: 'marina',
-    name: 'MARINA VANCE',
-    role: 'Gallery Assistant · Witness',
-    avatar: 'M',
+    name: CAST.marina.name,
+    role: CAST.marina.role,
+    avatar: CAST.marina.avatar,
     x: 2.5,
     z: -46.5,
     rotY: -0.4,
@@ -188,9 +196,9 @@ const NPCS = [
   },
   {
     id: 'sal',
-    name: 'CAPTAIN SAL',
-    role: 'Stearns Wharf Fisherman',
-    avatar: 'C',
+    name: CAST.sal.name,
+    role: CAST.sal.role,
+    avatar: CAST.sal.avatar,
     x: -4.8,
     z: -38.8,
     rotY: 0.6,
@@ -198,9 +206,9 @@ const NPCS = [
   },
   {
     id: 'victor',
-    name: 'VICTOR STERLING',
-    role: 'Hedge Fund Magnate · Suspect',
-    avatar: 'S',
+    name: CAST.victor.name,
+    role: CAST.victor.role,
+    avatar: CAST.victor.avatar,
     x: -22.5,
     z: -26.2,
     rotY: 0.25,
@@ -263,6 +271,7 @@ function updateParticles(dt) {
 // ============================================
 const state = {
   started: false,
+  paused: false,
   activeChar: 'shawn', // 'shawn' | 'gus'
   driving: false,
   carSpeed: 0,
@@ -287,38 +296,32 @@ const state = {
 };
 
 function saveGame() {
-  try {
-    localStorage.setItem(
-      SAVE_KEY,
-      JSON.stringify({
-        foundClues: [...state.foundClues],
-        foundPineapples: [...state.foundPineapples],
-        solvedDeductions: [...state.solvedDeductions],
-        caseSolved: state.caseSolved,
-        activeChar: state.activeChar,
-        timeModeIdx
-      })
-    );
-  } catch (_) {}
+  const save = loadSave() || emptySave();
+  save.currentEpisode = EPISODE_ID;
+  save.episodes[EPISODE_ID] = {
+    foundClues: [...state.foundClues],
+    solvedDeductions: [...state.solvedDeductions],
+    caseSolved: state.caseSolved
+  };
+  save.global.pineapples = [...state.foundPineapples];
+  save.global.activeChar = state.activeChar;
+  save.global.timeModeIdx = timeModeIdx;
+  writeSave(save);
 }
 
 function loadGame() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return false;
-    const data = JSON.parse(raw);
-    state.foundClues = new Set(data.foundClues || []);
-    state.foundPineapples = new Set(data.foundPineapples || []);
-    state.solvedDeductions = new Set(data.solvedDeductions || []);
-    state.caseSolved = !!data.caseSolved;
-    if (data.activeChar === 'gus' || data.activeChar === 'shawn') state.activeChar = data.activeChar;
-    if (typeof data.timeModeIdx === 'number') timeModeIdx = data.timeModeIdx % TIME_MODES.length;
-    syncWorldCollectibles();
-    applyTimeOfDay();
-    return true;
-  } catch (_) {
-    return false;
-  }
+  const save = loadSave();
+  if (!save) return false;
+  const ep = save.episodes[EPISODE_ID] || {};
+  state.foundClues = new Set((ep.foundClues || []).filter((id) => CLUES.some((c) => c.id === id)));
+  state.solvedDeductions = new Set((ep.solvedDeductions || []).filter((id) => DEDUCTIONS.some((d) => d.id === id)));
+  state.caseSolved = !!ep.caseSolved;
+  state.foundPineapples = new Set(save.global.pineapples.filter((id) => PINEAPPLES.some((p) => p.id === id)));
+  state.activeChar = save.global.activeChar;
+  timeModeIdx = ((save.global.timeModeIdx % TIME_MODES.length) + TIME_MODES.length) % TIME_MODES.length;
+  syncWorldCollectibles();
+  applyTimeOfDay();
+  return true;
 }
 
 function syncWorldCollectibles() {
@@ -347,12 +350,18 @@ function showToast(msg) {
 function updateCharacterUI() {
   const isShawn = state.activeChar === 'shawn';
   const portrait = document.getElementById('portrait');
-  portrait.textContent = isShawn ? 'S' : 'G';
+  const who = isShawn ? CAST.shawn : CAST.gus;
+  portrait.textContent = who.avatar;
   portrait.classList.toggle('gus', !isShawn);
-  document.getElementById('characterName').textContent = isShawn ? 'SHAWN SPENCER' : 'BURTON "GUS" GUSTER';
-  document.getElementById('characterTrait').textContent = isShawn
-    ? 'Hyper-observant · questionable methods'
-    : 'Super Sniffer · pharmaceutical brain';
+  document.getElementById('characterName').textContent = who.name;
+  document.getElementById('characterTrait').textContent = who.trait;
+  const mobSwitch = document.getElementById('mobSwitch');
+  if (mobSwitch) mobSwitch.textContent = isShawn ? CAST.gus.avatar : CAST.shawn.avatar;
+  const mobAbility = document.getElementById('mobAbility');
+  if (mobAbility) {
+    mobAbility.textContent = isShawn ? '◉' : '👃';
+    mobAbility.classList.toggle('active-ability', isShawn ? state.visionActive : state.snifferActive);
+  }
 
   const vBtn = document.getElementById('visionBtn');
   vBtn.classList.toggle('gus-mode', !isShawn);
@@ -407,6 +416,7 @@ function updateHUD() {
   }
 
   document.getElementById('modeLabel').textContent = state.driving ? 'DRIVING' : 'ON FOOT';
+  document.body.classList.toggle('is-driving', state.driving);
   document.getElementById('hornHintPill').classList.toggle('hidden', !state.driving);
 
   updateCharacterUI();
@@ -476,8 +486,8 @@ function renderBoard() {
     btn.className = `clue-card${unlocked ? '' : ' locked'}${selected ? ' selected' : ''}`;
     btn.disabled = !unlocked;
     btn.innerHTML = unlocked
-      ? `<div class="clue-loc">${c.location}</div><div class="clue-name">${c.name}</div><div class="clue-fact">${c.fact}</div>`
-      : `<div class="clue-loc">${c.location}</div><div class="clue-name">??? UNDISCOVERED CLUE</div><div class="clue-fact">Explore this area with Shawn’s Vision or Gus’s Super Sniffer.</div>`;
+      ? `<div class="clue-loc">${esc(c.location)}</div><div class="clue-name">${esc(c.name)}</div><div class="clue-fact">${esc(c.fact)}</div>`
+      : `<div class="clue-loc">${esc(c.location)}</div><div class="clue-name">??? UNDISCOVERED CLUE</div><div class="clue-fact">Explore this area with Shawn’s Vision or Gus’s Super Sniffer.</div>`;
     if (unlocked) {
       btn.onclick = () => {
         audio.playClick();
@@ -517,14 +527,14 @@ function renderBoard() {
     const div = document.createElement('div');
     div.className = `deduction-item${solved ? ' solved' : ''}`;
     div.innerHTML = solved
-      ? `<strong>✓ ${d.title}</strong><p>${d.summary}</p>`
-      : `<strong>○ ${d.title} (LOCKED)</strong><p>Connect two matching pieces of evidence to prove this theory.</p>`;
+      ? `<strong>✓ ${esc(d.title)}</strong><p>${esc(d.summary)}</p>`
+      : `<strong>○ ${esc(d.title)} (LOCKED)</strong><p>Connect two matching pieces of evidence to prove this theory.</p>`;
     dedEl.appendChild(div);
   });
 
   // Suspects list
   const suspEl = document.getElementById('suspectsList');
-  suspEl.innerHTML = SUSPECTS.map((s) => `<div><b>${s.name}</b> — ${s.status}</div>`).join('');
+  suspEl.innerHTML = SUSPECTS.map((s) => `<div><b>${esc(s.name)}</b> — ${esc(s.status)}</div>`).join('');
 
   document.getElementById('boardStat').textContent = `${state.solvedDeductions.size} / ${DEDUCTIONS.length} Deductions Solved`;
   const revealBtn = document.getElementById('btnStartReveal');
@@ -875,7 +885,9 @@ function isAnyModalOpen() {
     !document.getElementById('boardOverlay').classList.contains('hidden') ||
     !document.getElementById('revealOverlay').classList.contains('hidden') ||
     !document.getElementById('victoryOverlay').classList.contains('hidden') ||
-    !document.getElementById('helpOverlay').classList.contains('hidden')
+    !document.getElementById('helpOverlay').classList.contains('hidden') ||
+    !document.getElementById('pauseOverlay').classList.contains('hidden') ||
+    !document.getElementById('settingsOverlay').classList.contains('hidden')
   );
 }
 
@@ -926,74 +938,137 @@ function switchPartner() {
 }
 
 // ============================================
-// INPUT HANDLING (Keyboard + Mouse Orbit + Touch)
+// INPUT HANDLING (Keyboard + Gamepad + Touch, via input.js) and PAUSE
 // ============================================
-const keys = {};
-window.addEventListener('keydown', (e) => {
-  const k = e.key.toLowerCase();
-  keys[k] = true;
-  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) {
-    e.preventDefault();
-  }
-  if (!state.started) return;
-  if (k === 'escape') {
+const input = createInput({
+  joystickZone: document.getElementById('joystickZone'),
+  joystickKnob: document.getElementById('joystickKnob')
+});
+input.bindTouchButtons(document.getElementById('mobileControls'));
+
+function toggleOverlay(id, render) {
+  const el = document.getElementById(id);
+  if (el.classList.contains('hidden')) {
     closeAllModals();
-    if (state.dialogueOpen) nextDialogue();
-    return;
-  }
-  if ((k === 'enter' || k === ' ') && state.dialogueOpen) {
-    nextDialogue();
-    return;
-  }
-  if (k === 'e') interact();
-  else if (k === 'v') toggleAbility();
-  else if (k === 'tab') switchPartner();
-  else if (k === 'b') {
-    const el = document.getElementById('boardOverlay');
-    if (el.classList.contains('hidden')) openBoard();
-    else el.classList.add('hidden');
-  } else if (k === 'r') {
-    const el = document.getElementById('visionOverlay');
-    if (el.classList.contains('hidden')) {
-      closeAllModals();
-      renderMemoryLog();
-      el.classList.remove('hidden');
-    } else el.classList.add('hidden');
-  } else if (k === 'm') {
-    document.getElementById('mapOverlay').classList.toggle('hidden');
-  } else if (k === 't') {
-    timeModeIdx = (timeModeIdx + 1) % TIME_MODES.length;
-    applyTimeOfDay();
-    showToast(`TIME OF DAY · ${TIME_MODES[timeModeIdx].name}`);
-    saveGame();
-  } else if (k === 'h' && state.driving) {
+    if (render) render();
+    el.classList.remove('hidden');
+  } else el.classList.add('hidden');
+}
+
+function cycleTimeOfDay() {
+  timeModeIdx = (timeModeIdx + 1) % TIME_MODES.length;
+  applyTimeOfDay();
+  showToast(`TIME OF DAY · ${TIME_MODES[timeModeIdx].name}`);
+  saveGame();
+}
+
+// Gameplay actions are ignored while paused or before the case starts.
+const playable = () => state.started && !state.paused;
+
+input.on('interact', () => {
+  if (!playable()) return;
+  if (state.dialogueOpen) nextDialogue();
+  else if (!isAnyModalOpen()) interact();
+});
+input.on('confirm', () => {
+  if (playable() && state.dialogueOpen) nextDialogue();
+});
+input.on('ability', () => playable() && toggleAbility());
+input.on('switch', () => playable() && switchPartner());
+input.on('board', () => {
+  if (!playable() || state.dialogueOpen) return;
+  toggleOverlay('boardOverlay', renderBoard);
+});
+input.on('memory', () => {
+  if (!playable() || state.dialogueOpen) return;
+  toggleOverlay('visionOverlay', renderMemoryLog);
+});
+input.on('map', () => playable() && document.getElementById('mapOverlay').classList.toggle('hidden'));
+input.on('time', () => playable() && cycleTimeOfDay());
+input.on('horn', () => {
+  if (playable() && state.driving) {
     audio.playHorn();
+    haptic(settings, 20);
     showToast('BEEP BEEP! 🚙');
   }
 });
-
-window.addEventListener('keyup', (e) => {
-  keys[e.key.toLowerCase()] = false;
+input.on('pause', () => {
+  if (!state.started) return;
+  if (state.paused) resumeGame();
+  else pauseGame();
+});
+input.on('back', () => {
+  if (!state.started) {
+    if (menus.isSettingsOpen()) menus.closeSettings();
+    return;
+  }
+  if (menus.isSettingsOpen()) return menus.closeSettings();
+  if (state.paused) return resumeGame();
+  const overlayOpen = ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay'].some(
+    (id) => !document.getElementById(id).classList.contains('hidden')
+  );
+  if (overlayOpen) closeAllModals();
+  else if (state.dialogueOpen) nextDialogue();
+  else if (!state.driving || input.lastDevice !== 'gamepad') pauseGame(); // gamepad B is the handbrake while driving
 });
 
-// Mouse drag camera orbit + scroll zoom
+function pauseGame() {
+  if (!state.started || state.paused) return;
+  // Don't stack the pause menu over the reveal or victory screens.
+  if (!document.getElementById('revealOverlay').classList.contains('hidden')) return;
+  state.paused = true;
+  input.clear();
+  audio.suspend();
+  menus.openPause();
+}
+
+function resumeGame() {
+  if (!state.paused) return;
+  state.paused = false;
+  menus.closePause();
+  audio.init();
+  audio.resume();
+  clock.getDelta(); // drop the time spent paused
+}
+
+// Auto-pause when the app is backgrounded, the phone locks, or the tab loses focus.
+watchVisibility(() => {
+  audio.suspend(); // always silence, even on screens where the pause menu can't open (reveal, title)
+  if (state.started) pauseGame();
+});
+// iOS only resumes audio from a user gesture, so any tap while unpaused brings sound back.
+const resumeAudioIfPlaying = () => {
+  if (!state.paused && audio.ctx) audio.resume();
+};
+window.addEventListener('pointerup', resumeAudioIfPlaying);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) resumeAudioIfPlaying();
+});
+
+// Mouse / touch drag camera orbit + scroll zoom
 let isDragging = false;
 let lastMouseX = 0;
 let lastMouseY = 0;
+let dragId = null;
 canvas.addEventListener('pointerdown', (e) => {
   isDragging = true;
+  dragId = e.pointerId;
   lastMouseX = e.clientX;
   lastMouseY = e.clientY;
 });
-window.addEventListener('pointerup', () => (isDragging = false));
+window.addEventListener('pointerup', (e) => {
+  if (e.pointerId === dragId) isDragging = false;
+});
+window.addEventListener('pointercancel', () => (isDragging = false));
 window.addEventListener('pointermove', (e) => {
-  if (!isDragging || !state.started) return;
+  if (!isDragging || e.pointerId !== dragId || !playable()) return;
   const dx = e.clientX - lastMouseX;
   const dy = e.clientY - lastMouseY;
   lastMouseX = e.clientX;
   lastMouseY = e.clientY;
-  state.camYaw -= dx * 0.0055;
-  state.camPitch = THREE.MathUtils.clamp(state.camPitch + dy * 0.004, 0.16, 0.92);
+  const sens = settings.cameraSensitivity;
+  state.camYaw -= dx * 0.0055 * sens;
+  state.camPitch = THREE.MathUtils.clamp(state.camPitch + dy * 0.004 * sens * (settings.invertY ? -1 : 1), 0.16, 0.92);
 });
 canvas.addEventListener(
   'wheel',
@@ -1003,66 +1078,44 @@ canvas.addEventListener(
   { passive: true }
 );
 
-// Mobile Virtual Joystick
-const joyInput = { x: 0, y: 0 };
-if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+if (isTouchDevice()) {
+  document.body.classList.add('is-touch');
   document.getElementById('mobileControls').classList.remove('hidden');
-  const zone = document.getElementById('joystickZone');
-  const knob = document.getElementById('joystickKnob');
-  let touchId = null;
-
-  const updateJoy = (clientX, clientY) => {
-    const rect = zone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = clientX - cx;
-    const dy = clientY - cy;
-    const maxR = 36;
-    const dist = Math.hypot(dx, dy);
-    const clamped = Math.min(dist, maxR);
-    const angle = Math.atan2(dy, dx);
-    const nx = (Math.cos(angle) * clamped) / maxR;
-    const ny = (Math.sin(angle) * clamped) / maxR;
-    joyInput.x = nx;
-    joyInput.y = ny;
-    knob.style.transform = `translate(${nx * maxR}px, ${ny * maxR}px)`;
-  };
-
-  zone.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    const t = e.changedTouches[0];
-    touchId = t.identifier;
-    updateJoy(t.clientX, t.clientY);
-  });
-  zone.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    for (const t of e.changedTouches) {
-      if (t.identifier === touchId) updateJoy(t.clientX, t.clientY);
-    }
-  });
-  const resetJoy = () => {
-    touchId = null;
-    joyInput.x = 0;
-    joyInput.y = 0;
-    knob.style.transform = 'translate(0, 0)';
-  };
-  zone.addEventListener('touchend', resetJoy);
-  zone.addEventListener('touchcancel', resetJoy);
-
-  document.getElementById('mobInteract').onclick = interact;
-  document.getElementById('mobAbility').onclick = toggleAbility;
-  document.getElementById('mobSwitch').onclick = switchPartner;
-  document.getElementById('mobBoard').onclick = openBoard;
 }
 
 // ============================================
 // UI BUTTON WIRING
 // ============================================
-const hasSave = !!localStorage.getItem(SAVE_KEY);
-if (hasSave) document.getElementById('btnContinueGame').classList.remove('hidden');
+if (saveExists()) document.getElementById('btnContinueGame').classList.remove('hidden');
+
+function applySettings() {
+  quality = applyQuality(renderer, sunLight, settings.quality);
+  audio.setVolumes(settings.musicVolume, settings.sfxVolume, settings.muted);
+  document.getElementById('audioBtn').textContent = settings.muted ? '🔇' : '🔊';
+  document.body.classList.toggle('reduce-motion', settings.reduceMotion);
+}
+
+const menus = createMenus({
+  settings,
+  onSettingsChange: applySettings,
+  onResume: resumeGame,
+  onRestart: () => {
+    clearEpisode(EPISODE_ID);
+    location.reload();
+  },
+  onQuit: () => {
+    saveGame();
+    location.reload();
+  },
+  onHelp: () => {
+    document.getElementById('helpOverlay').classList.remove('hidden');
+  }
+});
+applySettings();
 
 function beginPlay(resume = false) {
   audio.init();
+  applySettings();
   if (resume) loadGame();
   state.started = true;
   document.getElementById('titleOverlay').classList.add('hidden');
@@ -1086,7 +1139,7 @@ function beginPlay(resume = false) {
 }
 
 document.getElementById('btnStartGame').onclick = () => {
-  localStorage.removeItem(SAVE_KEY);
+  clearEpisode(EPISODE_ID);
   state.foundClues.clear();
   state.foundPineapples.clear();
   state.solvedDeductions.clear();
@@ -1124,27 +1177,25 @@ document.getElementById('dialogueContinue').onclick = nextDialogue;
 document.getElementById('hornHintPill').onclick = () => {
   if (state.driving) audio.playHorn();
 };
-document.getElementById('timeBtn').onclick = () => {
-  timeModeIdx = (timeModeIdx + 1) % TIME_MODES.length;
-  applyTimeOfDay();
-  showToast(`TIME OF DAY · ${TIME_MODES[timeModeIdx].name}`);
-  saveGame();
-};
+document.getElementById('timeBtn').onclick = cycleTimeOfDay;
+document.getElementById('pauseBtn').onclick = pauseGame;
 document.getElementById('audioBtn').onclick = () => {
   audio.init();
-  const on = audio.toggle();
-  document.getElementById('audioBtn').textContent = on ? '🔊' : '🔇';
+  settings.muted = !settings.muted;
+  saveSettings(settings);
+  menus.syncSettingsUI();
+  applySettings();
 };
 document.getElementById('btnFreeRoam').onclick = () => {
   document.getElementById('victoryOverlay').classList.add('hidden');
   showToast('FREE ROAM UNLOCKED · Try Sunset mode (T) & find all 5 Pineapples!');
 };
 document.getElementById('btnReplayCase').onclick = () => {
-  localStorage.removeItem(SAVE_KEY);
+  clearEpisode(EPISODE_ID);
   location.reload();
 };
 document.getElementById('btnResetSave').onclick = () => {
-  localStorage.removeItem(SAVE_KEY);
+  clearEpisode(EPISODE_ID);
   location.reload();
 };
 
@@ -1155,16 +1206,16 @@ const clock = new THREE.Clock();
 let elapsed = 0;
 
 function updateMovement(dt) {
-  if (!state.started || state.dialogueOpen || isAnyModalOpen()) {
+  if (!state.started || state.paused || state.dialogueOpen || isAnyModalOpen()) {
     audio.updateEngine(false, 0);
     return;
   }
 
-  const fwd = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joyInput.y;
-  const right = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joyInput.x;
+  const right = input.move.x;
+  const fwd = state.driving ? THREE.MathUtils.clamp(input.move.y + input.throttle, -1, 1) : input.move.y;
 
   if (state.driving) {
-    const drifting = !!keys[' '];
+    const drifting = input.held('drift');
     const accel = 22;
     const maxSpeed = 19;
     if (Math.abs(fwd) > 0.05) {
@@ -1230,7 +1281,7 @@ function updateMovement(dt) {
         .addScaledVector(rightVec, right)
         .normalize();
 
-      const sprint = keys.shift ? 1.42 : 1.0;
+      const sprint = input.held('sprint') ? 1.42 : 1.0;
       const speed = 6.2 * sprint;
       moveSpeed = speed;
 
@@ -1250,7 +1301,7 @@ function updateMovement(dt) {
       if (state.stepTimer <= 0) {
         const surf = actor.position.z < -34 && Math.abs(actor.position.x) < 9 ? 'wood' : actor.position.z < -28 ? 'sand' : 'concrete';
         audio.playStep(surf);
-        state.stepTimer = keys.shift ? 0.26 : 0.36;
+        state.stepTimer = input.held('sprint') ? 0.26 : 0.36;
       }
     }
 
@@ -1304,24 +1355,31 @@ function updateNearbyPrompt() {
   }
   state.nearby = best;
   if (best) {
-    hint.innerHTML = `<kbd>E</kbd> ${best.label}`;
+    hint.innerHTML = `<kbd>E</kbd> ${esc(best.label)}`;
     hint.classList.add('visible');
   } else {
     hint.classList.remove('visible');
   }
 }
 
+let dtCam = 0.016;
 function updateCamera() {
   if (!state.started) {
-    // Cinematic slow pan over Santa Barbara on Title Screen
-    const a = elapsed * 0.14;
+    // Cinematic slow pan over Santa Barbara on Title Screen (nearly still with Reduce Motion)
+    const a = elapsed * (settings.reduceMotion ? 0.02 : 0.14);
     camera.position.set(Math.sin(a) * 28, 16, -24 + Math.cos(a) * 26);
     camera.lookAt(0, 2, -32);
     return;
   }
 
   const target = getActiveActor();
-  if (state.driving && !isDragging) {
+  // Right stick orbit (gamepad)
+  if (input.look.x || input.look.y) {
+    const sens = settings.cameraSensitivity * dtCam;
+    state.camYaw -= input.look.x * 2.4 * sens;
+    state.camPitch = THREE.MathUtils.clamp(state.camPitch + input.look.y * 1.6 * sens * (settings.invertY ? -1 : 1), 0.16, 0.92);
+  }
+  if (state.driving && !isDragging && !input.look.x) {
     // Smoothly align camera behind Blueberry when driving
     const desiredYaw = car.rotation.y + Math.PI;
     let diff = desiredYaw - state.camYaw;
@@ -1344,7 +1402,13 @@ function updateCamera() {
 
 function animate() {
   requestAnimationFrame(animate);
+  input.update();
+  if (state.paused) {
+    clock.getDelta();
+    return; // frame stays frozen behind the pause menu; no CPU/GPU work while paused
+  }
   const dt = Math.min(clock.getDelta(), 0.05);
+  dtCam = dt;
   elapsed += dt;
 
   updateMovement(dt);
@@ -1376,10 +1440,17 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-window.addEventListener('resize', () => {
+function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (state.paused) renderer.render(scene, camera);
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 150));
+watchContextLoss(canvas, {
+  onLost: () => pauseGame(),
+  onRestored: () => applySettings()
 });
 
 updateHUD();

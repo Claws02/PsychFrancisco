@@ -9,6 +9,32 @@ export class AudioEngine {
     this.stepIndex = 0;
     this.engineOsc = null;
     this.engineGain = null;
+    this.master = null;
+    this.musicBus = null;
+    this.sfxBus = null;
+    this.vol = { music: 0.6, sfx: 0.85 };
+  }
+
+  // Separate music / SFX buses so the settings sliders work independently.
+  setVolumes(music, sfx, muted = !this.enabled) {
+    this.vol.music = music;
+    this.vol.sfx = sfx;
+    this.enabled = !muted;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.musicBus.gain.setTargetAtTime(music * 1.6, t, 0.05);
+    this.sfxBus.gain.setTargetAtTime(sfx * 1.2, t, 0.05);
+    this.master.gain.setTargetAtTime(muted ? 0 : 1, t, 0.05);
+    if (muted) this.stopEngine();
+  }
+
+  suspend() {
+    this.stopEngine();
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+  }
+
+  resume() {
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
   init() {
@@ -19,20 +45,23 @@ export class AudioEngine {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     this.ctx = new AudioCtx();
+    this.master = this.ctx.createGain();
+    this.master.connect(this.ctx.destination);
+    this.musicBus = this.ctx.createGain();
+    this.sfxBus = this.ctx.createGain();
+    this.musicBus.connect(this.master);
+    this.sfxBus.connect(this.master);
+    this.setVolumes(this.vol.music, this.vol.sfx, !this.enabled);
     this.startMusic();
   }
 
   toggle() {
-    this.enabled = !this.enabled;
-    if (!this.enabled) {
-      this.stopEngine();
-    } else if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
-    }
+    this.setVolumes(this.vol.music, this.vol.sfx, this.enabled);
+    if (this.enabled && this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
     return this.enabled;
   }
 
-  playTone(freq, duration = 0.14, type = 'sine', volume = 0.08, slideTo = null) {
+  playTone(freq, duration = 0.14, type = 'sine', volume = 0.08, slideTo = null, bus = null) {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -46,7 +75,7 @@ export class AudioEngine {
     gain.gain.linearRampToValueAtTime(volume, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(bus || this.sfxBus || this.ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -148,7 +177,7 @@ export class AudioEngine {
       filter.frequency.value = 260;
       this.engineOsc.connect(filter);
       filter.connect(this.engineGain);
-      this.engineGain.connect(this.ctx.destination);
+      this.engineGain.connect(this.sfxBus || this.ctx.destination);
       this.engineGain.gain.value = 0.022;
       this.engineOsc.start();
     }
@@ -175,8 +204,8 @@ export class AudioEngine {
       const idx = this.stepIndex % bassLine.length;
       const b = bassLine[idx];
       const c = chordTop[idx];
-      if (b) this.playTone(b, 0.22, 'triangle', 0.018);
-      if (c) this.playTone(c, 0.3, 'sine', 0.014);
+      if (b) this.playTone(b, 0.22, 'triangle', 0.018, null, this.musicBus);
+      if (c) this.playTone(c, 0.3, 'sine', 0.014, null, this.musicBus);
       this.stepIndex++;
     }, 320);
   }

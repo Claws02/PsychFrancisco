@@ -1,0 +1,43 @@
+# Psych: Santa Barbara — developer guide
+
+Fan-made 3D detective game. Three.js r160 from a pinned CDN, vanilla ES modules, **no build step**. Deployed by GitHub Pages from `main` at the repo root.
+
+## Rules for every change
+- Keep it zero-build: plain `.js` modules, relative `./` paths only (Pages serves from `/PsychFrancisco/`), pinned CDN versions (`three@0.160.0`). No bundlers, no npm deps in the game itself.
+- Work lands as one PR per phase (see `docs/ROADMAP.md`). Never push to `main`.
+- Before opening or updating a PR: `cd tools/smoke && npm install && npm test` must print all PASS, and every module must pass `node --check`.
+- Update `docs/ROADMAP.md` (what was done, what's next) and `GAME_BASELINE.md` (audit counts) in the same PR.
+- Character and place names come from `js/cast.js`. Don't hard-code a cast name in UI code.
+- Show names are kept on purpose (Caleb, Dec 19 2026). This is a personal fan game: it stays out of the CLAWGames App Store build and is never monetised. Use original art and code only; no show logos, footage, music or photos.
+- Any text from data that joins an HTML string goes through `esc()` (main.js) or `textContent`.
+
+## Layout
+| Path | What it is |
+|---|---|
+| `index.html` | All HUD/overlay markup, CSP meta, viewport (`viewport-fit=cover`) |
+| `styles.css` | All styles. Foundation block at the end: safe areas, menus, touch layout, reduce motion |
+| `js/main.js` | Game state, gameplay loop, dialogue, board, reveal, camera (being split up phase by phase) |
+| `js/engine.js` | Renderer creation + WebGL fallback, quality presets, context loss, crash banner, visibility pause |
+| `js/settings.js` | Settings store (`psych_sb_settings_v1`) and `QUALITY` presets (high / medium / low) |
+| `js/save.js` | Versioned save (`psych_sb_save_v3`), per-episode records, v2 migration |
+| `js/input.js` | Keyboard + touch joystick/buttons + Gamepad API, as named actions and `move`/`look`/`throttle` |
+| `js/menus.js` | Pause menu and Settings panel |
+| `js/cast.js` | Names, roles, portrait letters, `{token}` text templating |
+| `js/world.js` | Santa Barbara scene build, collision (`isBlocked`), per-frame world animation |
+| `js/characters.js` | Procedural characters and the Blueberry |
+| `js/caseData.js` | Episode 1 clues, deductions, pineapples, suspects, reveal steps |
+| `js/audio.js` | Procedural Web Audio (music bus + SFX bus) |
+| `js/minimap.js` | Corner radar and full map |
+| `tools/smoke/` | Dev-only headless test (jsdom + stubbed WebGL). Not shipped, not loaded by the game |
+
+## Input actions
+`interact, confirm, ability, switch, board, memory, map, time, horn, pause, back` (events) and `drift, sprint` (held).
+Gamepad uses the standard mapping: A interact, B back/handbrake, X ability, Y switch, LB memory, RB board, LT/RT brake/gas, View map, Start pause, L3 sprint, R3 or D-pad right time, D-pad up horn.
+
+## Verify
+```bash
+for f in js/*.js; do node --check "$f"; done
+cd tools/smoke && npm install && npm test
+python3 -m http.server 8000   # then open http://localhost:8000 (phone: same Wi-Fi, http://<laptop-ip>:8000)
+```
+The smoke test proves modules load and the loop/menus/input/saves behave. It does **not** render pixels: visual checks happen on a real device.
