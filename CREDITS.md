@@ -12,3 +12,9 @@
 | Dev tooling: jsdom, three (tools/smoke only, not shipped) | npm | MIT |
 
 AI assistance: code and writing in this repo were produced with help from Claude (Anthropic). No AI-generated images or audio files are included.
+
+## Phase 2–8 additions (Dec 19, 2026)
+- All textures, shaders, music (adaptive score and the three radio stations), ambience and sound effects are generated in code at runtime. No image, audio or model files are shipped.
+- Episodes 02 and 03, their stories and characters (Brooke Danvers, Kai Makoa, Rex Tolliver, Mortimer Quill, Delia Fenn, Hank Okafor) are original to this project.
+- Main-cast names are kept from the TV series *Psych* by the owner's choice for a personal, non-commercial fan project; no logos, artwork, audio or footage from the series are used. Not included in the CLAWGames App Store build.
+- Code written with Claude (Anthropic) as a pair programmer.

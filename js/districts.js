@@ -23,7 +23,19 @@ export function onDock(x, z) {
 }
 
 export function buildDistricts(ctx) {
-  const { scene, addBox, addCyl, mat, mats, tmat, TX, TS, inst, colliders, occluders, makeSign, quality } = ctx;
+  const { scene, mat, mats, tmat, TX, TS, inst, colliders, occluders, makeSign, quality } = ctx;
+  // District props only cast shadows on High: on phones each shadow caster is one more draw call
+  const shadows = quality === 'high';
+  const addBox = (...a) => {
+    const m = ctx.addBox(...a);
+    m.castShadow = shadows;
+    return m;
+  };
+  const addCyl = (...a) => {
+    const m = ctx.addCyl(...a);
+    m.castShadow = shadows;
+    return m;
+  };
   const animated = { boats: [], beam: null, beamMat: null, lamp: null, flag: null };
   const night = { value: 0 };
 

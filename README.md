@@ -6,7 +6,7 @@ A full-featured, stylized 3D open-world browser detective game inspired by *Psyc
 
 ## ✨ What's Included
 
-- **Explorable 3D Santa Barbara Waterfront**: Animated shimmering ocean waves, sandy beach with umbrellas and surfboards, Stearns Wharf pier with pilings, lamps, bait shack, ice cream kiosk, and bobbing sailboats, the **Psych Office**, **S.B.P.D. Headquarters** with patrol cruisers, **Harbor Breeze Cafe**, swaying curved palm trees, drifting clouds, circling seagulls, Santa Ynez mountain silhouettes, ambient traffic & strolling pedestrians, plus a live **Time of Day** toggle (Afternoon / Golden Sunset / Twilight).
+- **Explorable 3D Santa Barbara**: a GLSL ocean with foam and sun glint, a sky with sun, moon, stars and clouds, a running clock through Morning, Golden Afternoon, Sunset and Coastal Night (T skips ahead), Stearns Wharf, the Psych office, S.B.P.D. headquarters, Harbor Breeze Cafe, palms that sway, gulls, sailboats and the Santa Ynez mountains. Procedural textures, bloom and a Vision/Sniffer screen grade on Medium and High.
 - **Playable Shawn & Gus + Partner AI**: Switch seamlessly between **Shawn Spencer** and **Burton "Gus" Guster** (`TAB`). Your inactive partner follows you around town and rides shotgun in the Blueberry!
 - **Unique Partner Abilities (`V`)**:
   - **Shawn's 3D Hyper-Observant Vision**: Shifts the 3D scene into a stylized focus mode with pulsing golden beacons on micro-clues and unlocks the **Memory Reconstruction Archive (`R`)**.
@@ -22,7 +22,7 @@ A full-featured, stylized 3D open-world browser detective game inspired by *Psyc
   - **Interrogations** of Victor, Marina and Sal (walk up and press `E`): Question, Press, or Present Evidence from your notebook to catch a lie. Watch the nervous tells. Three wrong presents and they clam up.
   - Theatrical **Psychic Reveal** on the S.B.P.D. steps with camera cuts, then a rank from **S+ to C** (thoroughness, interrogations, reveal, pineapples).
   - **5 Hidden Golden Pineapples** tucked around Santa Barbara to discover.
-- **Procedural Web Audio Engine**: Toggleable coastal detective soundtrack + custom synthesized SFX (footsteps, engine purr, horn, vision flash chime, clue stinger, pineapple fanfare) with zero external audio files.
+- **Adaptive sound, all generated live**: a score whose stems follow what you do (exploring, driving, Vision, interrogations, the reveal) and soften at night, surf that swells near the water, gulls by day and crickets at night, footsteps that change on planks, sand, grass and concrete, a 4-gear Blueberry engine and three radio stations. No audio files.
 - **Live Radar Mini-Map & Full GPS Map (`M`)**, **Mouse Orbit/Zoom Camera**, **Auto-Save (`localStorage`)**, and **Mobile Touch Controls**.
 
 ## 🚀 Deploy to GitHub Pages
@@ -45,7 +45,9 @@ Open <http://localhost:8000>. To try it on your phone, use `http://<your-laptop-
 cd tools/smoke && npm install && npm test
 ```
 
-A headless check (jsdom + stubbed WebGL) that loads every module, starts a case, drives the menus, pause, gamepad and save migration, and fails on any console error. It doesn't render pixels; look at the game on a real device for visuals.
+A headless check (jsdom + stubbed WebGL and Web Audio) with 12 runs: menus, pause, gamepad, saves, Vision and Sniffer, corkboard, interrogations and the reveal, districts and interiors, episodes 02 and 03 (plus a data check that every id each case references exists), driving, radio, city life and the adaptive score. It fails on any console error. It doesn't render pixels.
+
+For real pixels, `tools/render` draws frames with headless-gl (Linux + `xvfb-run`) into `qa/shots/`; see `CLAUDE.md`.
 
 ## 🎮 Controls
 

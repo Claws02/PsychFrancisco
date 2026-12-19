@@ -43,6 +43,8 @@ export function createCityLife({ scene, quality, settings, groundAt }) {
       hair: pick(PALETTE.hair, i * 7 + 3)
     });
     mesh.scale.setScalar(0.94 + ((i * 37) % 10) / 100);
+    // Shadows from a crowd cost a draw call per body part: only on High
+    if (quality !== 'high') mesh.traverse((o) => (o.castShadow = false));
     scene.add(mesh);
     const [a, b] = path;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -78,6 +80,7 @@ export function createCityLife({ scene, quality, settings, groundAt }) {
       w.position.set(x, 0.34, z);
       g.add(w);
     });
+    if (quality !== 'high') g.traverse((o) => (o.castShadow = false));
     scene.add(g);
     cops.push({ g, s: (i / counts.cops) * perimeter, speed: 7.5, cur: 7.5 });
   }

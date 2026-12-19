@@ -12,7 +12,7 @@ Status key: ✅ merged-ready (PR open) · ⏳ next · ○ planned
 | 5 | Districts: Stearns Wharf, Marina + slips, West Beach + lifeguard tower, Harbor Breeze Cafe, State Street, Lighthouse overlook hill, Psych Agency, S.B.P.D. Interiors by door fade: Psych office, S.B.P.D. bullpen + interrogation room, cafe | 2 | ✅ PR #5 |
 | 6 | Episodes 02 and 03, filing-cabinet episode select with per-episode saves, 15 golden pineapples + shelf, Blueberry checkpoint runs and smoothie deliveries with local best times, context banter; dialogue moved to `{cast}` templates | 5 | ✅ PR #6 |
 | 7 | Blueberry: suspension tilt, skid marks, drift smoke, reverse/brake/headlights, 3-station procedural radio (Q). City AI: pedestrians that sidestep, joggers, gulls, sailboats, patrol cruisers with lightbars | 6 | ✅ PR #7 |
-| 8 | Adaptive music stems (explore / cruise / focus / interrogation / reveal), surface footsteps, surf, gulls, engine revs, shutter; final baseline audit; release zip | 7, 8 | ⏳ |
+| 8 | Adaptive music stems (explore / cruise / focus / interrogation / reveal), surface footsteps, surf, gulls, engine revs, shutter; final baseline audit; release zip | 7, 8 | ✅ PR #8 |
 
 ## Decisions
 - **Show names stay** (Caleb, Dec 19 2026). Personal fan game; not in the CLAWGames App Store build; original art/code only. Names live in `js/cast.js`; dialogue moves to `{token}` templates in phase 6.
@@ -118,3 +118,18 @@ Done:
 Next (phase 8): adaptive music, surface footsteps and ambience, final audit and the release zip.
 
 Follow-ups noticed: patrol cruisers drive through the straight-line traffic cars (they don't see each other); pedestrians walk through A-frame signs.
+
+### Phase 8: Adaptive audio, readability, release (Dec 19, 2026)
+Done:
+- `js/music.js`: one original 104 bpm tune split into seven stems (bass, keys, drums, pad, whistled lead, tension, bells). The game picks a mood each frame (title, explore, cruise, focus for Vision/Sniffer/board/notebook, interrogation, reveal) and the stems crossfade over about a second. Night softens the drums and darkens the tone. The score steps aside while the radio plays.
+- `js/ambience.js`: surf that swells as you near the water, gulls by day near the beach and pier, crickets inland at night, a quiet room tone indoors.
+- `js/audio.js`: footsteps by surface (wood planks and docks, sand, grass on the hill, concrete and tile), a 4-gear engine model with a throttle-opened filter, tyre squeal. The old single-loop score was removed.
+- Readability: dialogue, reveal and interrogation text at 16 px; no caption under 11 px.
+- Phone performance: crowd, cruisers and district props cast shadows only on High. Start-view draw calls (including the shadow pass): Low 243, Medium 466 (was 620 before this pass), High 656.
+- Baseline: 0 FAIL; the colour-literal warning (3D scene art) recorded as an accepted exception with its reason. Accessibility list in `GAME_BASELINE.md` updated.
+- Smoke test `scenarios/audio.mjs` (7 checks: moods, every stem and surface, engine gears, ambience, radio ducking) against a Web Audio stub.
+- Release zip of the site (index.html, styles.css, js/, .nojekyll, README, CREDITS) built from this branch.
+
+Still needs Caleb’s iPhone: fps on Medium with city life, audio unlock and levels on the speaker, touch feel for drifting and the corkboard, safe areas, the title-screen cabinet on a short landscape screen.
+
+Possible follow-ups: instance more of the one-off district props (draw calls), sitting poses for interrogations, show episode 03's ghost sheet on the railing, patrol cruisers aware of traffic, a real colour-token pass if this ever ships beyond a fan build.
