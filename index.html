@@ -23,7 +23,7 @@
       <div class="fx-vignette"></div>
       <div class="fx-banner">
         <span class="fx-badge">◉ SHAWN'S HYPER-OBSERVANT VISION ACTIVE</span>
-        <span class="fx-sub">Micro-details highlighted in 3D · Press <kbd>V</kbd> to exit · <kbd>R</kbd> Memory Log</span>
+        <span class="fx-sub">Echoes replay 2:10–2:25 · tap a glint to snap a Polaroid · <kbd>V</kbd> exit · <kbd>R</kbd> Notebook</span>
       </div>
     </div>
 
@@ -31,7 +31,7 @@
       <div class="fx-vignette-teal"></div>
       <div class="fx-banner teal">
         <span class="fx-badge">👃 GUS'S SUPER SNIFFER &amp; RESEARCH MODE</span>
-        <span class="fx-sub">Tracking scent trails &amp; chemical signatures · Press <kbd>V</kbd> to exit</span>
+        <span class="fx-sub">Follow a scent ribbon to its source · <kbd>V</kbd> exit</span>
       </div>
     </div>
 
@@ -139,7 +139,7 @@
     <div class="bottom-right">
       <div class="ability-stack">
         <button id="memoryBtn" class="secondary-action-btn" title="Open Memory Reconstruction Log (R)">
-          📸 MEMORY LOG <kbd>R</kbd>
+          📸 NOTEBOOK <kbd>R</kbd>
         </button>
         <button id="visionBtn" class="vision-button">
           <span class="vision-eye" id="abilityIcon">◉</span>
@@ -169,27 +169,40 @@
       </div>
     </div>
 
-    <!-- Memory Reconstruction Overlay (R) -->
-    <div id="visionOverlay" class="vision-overlay hidden">
-      <div class="vision-header">
-        <span>MEMORY RECONSTRUCTION ARCHIVE</span>
-        <span id="visionStage">SHAWN'S RECALL · 01</span>
-      </div>
-      <div class="vision-content">
-        <div class="vision-label" id="visionLocation">STEARNS WHARF</div>
-        <h1 id="visionHeadline">Something isn't right.</h1>
-        <p id="visionDescription">Review the micro-details you've spotted across Santa Barbara.</p>
-        <div id="visionClue" class="memory-clue">Inspect clues in the 3D scene to lock them into Shawn's photographic memory.</div>
-        <div id="visionGusNote" class="gus-note hidden"></div>
-        <div class="vision-controls">
-          <button id="visionPrev">← PREVIOUS DETAIL</button>
-          <span id="visionCount">1 / 6</span>
-          <button id="visionNext">NEXT DETAIL →</button>
+    <!-- Case Notebook (R): Polaroids, reconstructed timeline, Gus's notes -->
+    <div id="visionOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nbTitle">
+      <div class="notebook-modal panel">
+        <div class="modal-header">
+          <div>
+            <div class="eyebrow">PSYCH CASE NOTEBOOK</div>
+            <h2 id="nbTitle">The Wharf of Wall Street</h2>
+          </div>
+          <button id="closeNotebook" class="close-x" aria-label="Close notebook">✕</button>
         </div>
-        <button id="closeVision" class="close-vision">RETURN TO SANTA BARBARA <kbd>ESC</kbd></button>
+        <div class="nb-tabs" id="nbTabs" role="tablist">
+          <button data-tab="photos" role="tab">📸 Photos <b id="nbCountPhotos">0</b></button>
+          <button data-tab="timeline" role="tab">🕑 Timeline <b id="nbCountTimeline">0/8</b></button>
+          <button data-tab="gus" role="tab">🧪 Gus's notes <b id="nbCountGus">0</b></button>
+        </div>
+        <div class="nb-body" id="nbBody"></div>
       </div>
-      <div class="vision-footer">MEMORY ISN'T MAGIC. IT'S WHAT YOU CHOOSE TO NOTICE.</div>
     </div>
+
+    <!-- Shawn's Vision timeline scrubber (2:10–2:25 PM) -->
+    <div id="timelineBar" class="timeline-bar panel hidden">
+      <button id="timelinePlay" class="tl-play" aria-label="Pause the timeline">❚❚</button>
+      <div class="tl-main">
+        <div class="tl-top"><b id="timelineClock">2:10:00 PM</b><span id="timelineEvent"></span></div>
+        <div class="tl-track">
+          <div class="tl-ticks" id="timelineTicks"></div>
+          <input type="range" id="timelineRange" min="0" max="1000" step="1" value="0" aria-label="Scrub the 2:10 to 2:25 PM memory">
+        </div>
+        <div class="tl-ends"><span>2:10 PM</span><span>Tap a glint to snap it</span><span>2:25 PM</span></div>
+      </div>
+    </div>
+
+    <!-- Gus's nearest scent trail -->
+    <div id="scentChip" class="scent-chip panel hidden" role="status"><i id="scentChipDot" class="scent-dot"></i><span id="scentChipText"></span></div>
 
     <!-- Interactive Evidence Corkboard Overlay (B) -->
     <div id="boardOverlay" class="modal-backdrop hidden">
@@ -315,11 +328,11 @@
         <div><kbd>W A S D</kbd><b>Move / Drive</b><small>Walk Santa Barbara or cruise &amp; drift in the Blueberry.</small></div>
         <div><kbd>Mouse</kbd><b>Orbit &amp; Zoom</b><small>Click-drag to orbit camera, scroll wheel to zoom.</small></div>
         <div><kbd>E</kbd><b>Interact</b><small>Examine clues, question suspects, grab pineapples, enter car.</small></div>
-        <div><kbd>V</kbd><b>Special Ability</b><small>Shawn's 3D Vision highlights micro-clues; Gus's Super Sniffer reveals scent trails!</small></div>
+        <div><kbd>V</kbd><b>Special Ability</b><small>Shawn's Vision replays 2:10–2:25 as holograms; tap a glint to snap a Polaroid. Gus's Super Sniffer shows scent ribbons to follow.</small></div>
         <div><kbd>TAB</kbd><b>Switch Partner</b><small>Swap between Shawn &amp; Gus anytime—your partner follows automatically.</small></div>
         <div><kbd>B</kbd><b>Evidence Board</b><small>Connect discovered clues with red string to unlock the Psychic Reveal.</small></div>
         <div><kbd>H / SPC</kbd><b>Car Controls</b><small>Honk the Blueberry's horn (H) or handbrake drift (Space) while driving.</small></div>
-        <div><kbd>T / M / R</kbd><b>World &amp; Logs</b><small>Cycle Time of Day (T), open Map (M), or open Memory Log (R).</small></div>
+        <div><kbd>T / M / R</kbd><b>World &amp; Logs</b><small>Skip ahead in the day (T), open the Map (M), or the Case Notebook (R).</small></div>
         <div><kbd>P / ESC</kbd><b>Pause &amp; Settings</b><small>Pause any time. Settings has graphics quality, music and SFX volume, reduce motion and haptics.</small></div>
         <div><kbd>🎮</kbd><b>Gamepad</b><small>Left stick move · right stick camera · A interact · X ability · Y switch · RB board · LB memory · RT/LT gas/brake · B handbrake · Start pause.</small></div>
         <div><kbd>📱</kbd><b>Touch</b><small>Left thumb joystick moves. Drag the scene to look around. E interacts; ◉ is Vision or Sniffer.</small></div>

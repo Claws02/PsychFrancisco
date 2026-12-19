@@ -147,6 +147,13 @@ export class AudioEngine {
     this.playTone(210, 0.16, 'sawtooth', 0.05, 155);
   }
 
+  // Instant-camera shutter: bright click, then a short motor whirr.
+  playCamera() {
+    if (!this.enabled || !this.ctx) return;
+    this.playTone(2600, 0.03, 'square', 0.05, 1200);
+    setTimeout(() => this.playTone(420, 0.18, 'sawtooth', 0.025, 260), 40);
+  }
+
   playHorn() {
     if (!this.enabled || !this.ctx) return;
     // Cheerful compact hatchback dual-tone horn (Blueberry!)

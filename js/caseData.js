@@ -195,3 +195,109 @@ export const REVEAL_STEPS = [
     ]
   }
 ];
+
+// ---------------------------------------------------------------------------
+// Phase 3: Shawn's Vision + Gus's Sniffer data for Episode 01
+// ---------------------------------------------------------------------------
+
+// The 2:10–2:25 PM window the Vision timeline scrubs through. t is minutes after 2:10.
+export const TIMELINE = { startLabel: '2:10 PM', endLabel: '2:25 PM', minutes: 15, startHour: 14, startMinute: 10 };
+
+export const TIMELINE_EVENTS = [
+  { t: 0, label: 'Victor sits down at Harbor Breeze “for a call”' },
+  { t: 2.5, label: 'Victor slips onto the promenade' },
+  { t: 4, label: 'Unlit dinghy leaves Slip 4B' },
+  { t: 6, label: 'Lockbox lowered over the west railing' },
+  { t: 8, label: 'Handoff under the pilings' },
+  { t: 9.5, label: 'Wet loafers climb the end-of-pier ladder' },
+  { t: 12, label: 'Marina keycard dropped on the beach' },
+  { t: 14.5, label: 'Victor back at the cafe table' }
+];
+
+// Holographic re-enactments shown only in Vision. keys: [t, x, z, pose]. Poses: idle, walk, sit, lower, climb, point.
+export const ECHOES = [
+  {
+    id: 'echo_victor',
+    castId: 'victor',
+    look: { shirt: '#f5f5f5', jacket: '#2552a8', tie: '#f4c84a', pants: '#1e2736', skin: '#dfae8c', hair: '#4a433d' },
+    keys: [
+      [0, -22.5, -26.2, 'sit'],
+      [1.8, -22.5, -26.2, 'sit'],
+      [2.6, -14, -27.6, 'walk'],
+      [4.6, 0, -34.6, 'walk'],
+      [5.6, -5.4, -50.5, 'walk'],
+      [6.0, -6.0, -52.5, 'lower'],
+      [7.8, -6.0, -52.5, 'lower'],
+      [8.8, 0.8, -63.6, 'walk'],
+      [9.3, 0.8, -64.4, 'climb'],
+      [9.9, 0.8, -61.0, 'walk'],
+      [11.0, 2.0, -36.5, 'walk'],
+      [12.0, 15.2, -38.2, 'point'],
+      [12.6, 15.2, -38.2, 'point'],
+      [14.4, -22.5, -26.2, 'walk'],
+      [15, -22.5, -26.2, 'sit']
+    ]
+  },
+  {
+    id: 'echo_marina',
+    castId: 'marina',
+    look: { shirt: '#d96b59', pants: '#2b3947', skin: '#d8a484', hair: '#4a2b20' },
+    keys: [
+      [0, 2.5, -46.5, 'idle'],
+      [5.6, 2.5, -46.5, 'idle'],
+      [6.1, 1.6, -48.0, 'point'],
+      [8.0, 1.6, -48.0, 'point'],
+      [9.0, 2.5, -46.5, 'idle'],
+      [15, 2.5, -46.5, 'idle']
+    ]
+  }
+];
+
+// The getaway dinghy, also as a hologram: [t, x, z]
+export const ECHO_BOAT = [
+  [0, 46, -60],
+  [4, 40, -56],
+  [6.5, -8.6, -53.2],
+  [9.0, -8.6, -53.2],
+  [9.6, 0.8, -66.5],
+  [10.2, 0.8, -66.5],
+  [14, 44, -74],
+  [15, 50, -78]
+];
+
+// Micro-clues: only visible in Shawn's Vision. Tap or click one to inspect and snap a Polaroid.
+export const MICRO_CLUES = [
+  { id: 'mc_brass', x: -6.1, y: 1.0, z: -51.4, name: 'Brass smudge on the post', fact: 'Marine brass polish is smeared on the railing post: something metal was braced here, low and heavy.', timeHint: 6 },
+  { id: 'mc_ladder', x: 0.8, y: 0.6, z: -64.6, name: 'Wet ladder rungs', fact: 'The end-of-pier ladder rungs are still wet on a dry afternoon. Someone climbed up from the water.', timeHint: 9.5 },
+  { id: 'mc_cup', x: -21.7, y: 0.6, z: -27.0, name: 'Full espresso, stone cold', fact: 'Victor’s espresso is full and stone cold. He never sat long enough to drink it.', timeHint: 1 },
+  { id: 'mc_tide', x: -5.2, y: 1.7, z: -40.25, name: 'Circled tide chart', fact: 'The tide chart at Sal’s Bait has 2:15 PM circled: high tide, just enough water for a dinghy under the pier.', timeHint: 5 },
+  { id: 'mc_glove', x: 13.8, y: 0.08, z: -37.6, name: 'Sandy velvet glove', fact: 'A single cobalt velvet glove lies in the sand, same fabric as the thread on the pier bench.', timeHint: 12 },
+  { id: 'mc_napkin', x: -26.2, y: 0.56, z: -27.4, name: 'Napkin sketch', fact: 'A napkin sketch of Stearns Wharf with an X at the west railing and “2:16” written beside it.', timeHint: 6 }
+];
+
+// Gus's scent trails: followable ribbons that drift through the air. Colour + text label, never colour alone.
+export const SCENTS = {
+  cologne: { label: 'Tahitian sandalwood cologne', color: '#ff7ac8' },
+  diesel: { label: 'Two-stroke marine diesel', color: '#a78bff' },
+  espresso: { label: 'Burnt espresso', color: '#e39a52' },
+  seasalt: { label: 'Fresh sea salt', color: '#7fe7ff' }
+};
+
+export const SCENT_TRAILS = [
+  {
+    id: 'trail_cologne', scent: 'cologne', leadsTo: 'thread', endLabel: 'the pier bench',
+    points: [[-22.5, -26.2], [-15, -27.4], [-6, -29.5], [0, -34.5], [3.5, -41], [6.0, -47.4]]
+  },
+  {
+    id: 'trail_diesel', scent: 'diesel', leadsTo: 'keyfob', endLabel: 'the tide line under the pier',
+    points: [[7.5, -44.5], [9.2, -41.5], [12.0, -39.6], [15.2, -38.6]]
+  },
+  {
+    id: 'trail_espresso', scent: 'espresso', leadsTo: 'receipt', endLabel: 'a patio table',
+    points: [[-20.5, -29.4], [-22.0, -28.2], [-23.6, -29.0], [-24.4, -29.4]]
+  },
+  {
+    id: 'trail_seasalt', scent: 'seasalt', leadsTo: 'footprint', endLabel: 'the end of the pier',
+    points: [[0.8, -64.6], [0.8, -62.6], [0.8, -60.6]]
+  }
+];

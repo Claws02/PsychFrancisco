@@ -7,8 +7,8 @@ Status key: ✅ merged-ready (PR open) · ⏳ next · ○ planned
 |---|---|---|---|
 | 1 | Foundation: engine module, pause + settings, quality presets, gamepad, touch layout, safe areas, WebGL fallback, crash banner, v3 saves, docs, smoke tests | 8 (partly 1) | ✅ PR #1 |
 | 2 | Visuals: canvas PBR textures, GLSL ocean with foam + depth colour, sky dome with sun/moon/clouds, 4 time-of-day states with smooth transitions + streetlights/windows/headlights, EffectComposer (bloom + vision vignette/chromatic aberration) on the quality toggle, InstancedMesh props, spatial-grid collision | 1 | ✅ PR #2 |
-| 3 | Shawn's Vision (freeze-frame zoom, desaturate, holographic memory echoes, 2:10–2:25 PM timeline scrubber, raycast micro-clues, Polaroid snapshots) and Gus's Sniffer (3D ribbon scent trails by scent type, Gus-only deductions) | 3 | ⏳ |
-| 4 | Drag-and-drop corkboard with live Polaroids and SVG red string; interrogation two-shot (Question / Press / Present evidence, nervous tells, Gus lines); theatrical reveal with camera cuts and S+ to C rank | 4 | ○ |
+| 3 | Shawn's Vision (freeze-frame zoom, desaturate, holographic memory echoes, 2:10–2:25 PM timeline scrubber, raycast micro-clues, Polaroid snapshots) and Gus's Sniffer (3D ribbon scent trails by scent type, Gus-only deductions) | 3 | ✅ PR #3 |
+| 4 | Drag-and-drop corkboard with live Polaroids and SVG red string; interrogation two-shot (Question / Press / Present evidence, nervous tells, Gus lines); theatrical reveal with camera cuts and S+ to C rank | 4 | ⏳ |
 | 5 | Districts: Stearns Wharf, Marina + slips, West Beach + lifeguard tower, Harbor Breeze Cafe, State Street, Lighthouse overlook hill, Psych Agency, S.B.P.D. Interiors by door fade: Psych office, S.B.P.D. bullpen + interrogation room, cafe | 2 | ○ |
 | 6 | Episodes 02 and 03, filing-cabinet episode select with per-episode saves, 15 golden pineapples + shelf, Blueberry checkpoint runs and smoothie deliveries with local best times, context banter; dialogue moved to `{cast}` templates | 5 | ○ |
 | 7 | Blueberry: suspension tilt, skid marks, drift smoke, reverse/brake/headlights, 3-station procedural radio (Q). City AI: pedestrians that sidestep, joggers, gulls, sailboats, patrol cruisers with lightbars | 6 | ○ |
@@ -47,6 +47,17 @@ Done:
 - Fixes: the grass plane covered the ocean near the shore; the start camera was behind a building (start moved to the promenade facing the pier).
 - `tools/render`: real headless renders (shaders compiled and drawn). Draw calls at start view: 414 on High (with shadow pass), 175 on Low.
 
-Next (phase 3): Shawn's Vision freeze-frame + memory echoes + timeline scrubber + Polaroids, and Gus's ribbon scent trails. The grade pass already has `uFlash` ready for the freeze-frame.
+Next: phase 3.
 
 Follow-ups noticed: characters are still primitive blocks (worth a pass in phase 7); all windows light up at night (could vary per window).
+
+### Phase 3: Shawn's Vision + Gus's Super Sniffer (Dec 19, 2026)
+Done:
+- `js/vision.js`: V as Shawn punches the lens in for a freeze-frame with a gold flash (both skipped with Reduce Motion), then the scene goes gold and desaturated. Holographic memory echoes of Victor, Marina and the getaway dinghy replay 2:10–2:25 PM on a scrubbable timeline (play/pause, tick marks for each key moment). Six micro-clues glint only in Vision; a short tap or click on one inspects it and snaps a Polaroid straight from the WebGL canvas.
+- `js/sniffer.js`: V as Gus shows drifting ribbon trails for sandalwood cologne, marine diesel, burnt espresso and sea salt. Each has a colour and a text label in the scent chip, so it isn't colour-only. Walking to the end of a trail logs it.
+- `js/notebook.js` (R): the Memory Log became the Case Notebook with Photos, a Timeline that fills in as you scrub past moments, and Gus's notes. Gus's lab insight on a clue now only appears when Gus is the one who inspects it.
+- Clues found with E are photographed automatically. Notebook, micro-clues and followed trails are saved per episode.
+- Data for all of this is in `js/caseData.js` (TIMELINE, TIMELINE_EVENTS, ECHOES, ECHO_BOAT, MICRO_CLUES, SCENTS, SCENT_TRAILS).
+- Smoke test `scenarios/vision.mjs`: 14 checks (tap a micro-clue, Polaroid, scrub to 2:16, sniffer chip, trail end, notebook, save).
+
+Next (phase 4): drag-and-drop corkboard that shows these Polaroids with SVG red string, interrogations with Present Evidence from the notebook, and the reveal with S+ to C rank (micro-clues, trails and timeline count toward thoroughness).

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AudioEngine } from './audio.js';
-import { CLUES, DEDUCTIONS, PINEAPPLES, SUSPECTS, REVEAL_STEPS } from './caseData.js';
+import { CLUES, DEDUCTIONS, PINEAPPLES, SUSPECTS, REVEAL_STEPS, TIMELINE, TIMELINE_EVENTS, ECHOES, ECHO_BOAT, MICRO_CLUES, SCENTS, SCENT_TRAILS } from './caseData.js';
 import { createCharacter, animateCharacter, createBlueberry } from './characters.js';
 import { buildSantaBarbaraWorld } from './world.js';
 import { MiniMapRenderer } from './minimap.js';
@@ -12,6 +12,9 @@ import { createMenus } from './menus.js';
 import { CAST } from './cast.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createPostFX } from './postfx.js';
+import { createVision } from './vision.js';
+import { createSniffer } from './sniffer.js';
+import { createNotebook } from './notebook.js';
 
 const EPISODE_ID = 'ep1';
 // Escape data before it joins an HTML string (all text is ours today; this keeps it safe if that changes).
@@ -164,6 +167,52 @@ const atmosphere = createAtmosphere({ scene, renderer, sunLight, hemiLight, sky:
 const postfx = createPostFX(renderer, scene, camera);
 postfx.configure(quality);
 
+// Shawn's Vision, Gus's Sniffer and the Case Notebook (phase 3)
+const notebook = createNotebook({
+  data: { events: TIMELINE_EVENTS, timeline: TIMELINE, clues: CLUES, trails: SCENT_TRAILS, scents: SCENTS },
+  onClose: () => document.getElementById('visionOverlay').classList.add('hidden')
+});
+const vision = createVision({
+  scene,
+  camera,
+  renderer,
+  postfx,
+  audio,
+  settings,
+  data: { echoes: ECHOES, boat: ECHO_BOAT, microClues: MICRO_CLUES, timeline: TIMELINE, events: TIMELINE_EVENTS },
+  onInspect: (hit) => {
+    if (hit.kind === 'micro') {
+      const m = hit.ref;
+      state.microFound.add(m.id);
+      showToast(`📸 SNAPPED · ${m.name.toUpperCase()}`);
+      haptic(settings, 15);
+      openDialogue({ speaker: CAST.shawn.short, role: CAST.shawn.role, avatar: CAST.shawn.avatar, text: m.fact });
+      saveGame();
+    } else if (hit.kind === 'clue') {
+      const c = CLUES.find((x) => x.id === hit.id);
+      if (!c) return;
+      if (state.foundClues.has(c.id)) {
+        vision.queueSnap(hit.clientX, hit.clientY, c.name, { kind: 'clue', id: c.id, fact: c.fact });
+        audio.playCamera();
+        showToast(`📸 RE-SHOT · ${c.name.toUpperCase()}`);
+      } else showToast('That one needs a closer look. Walk up and press E.');
+    }
+  }
+});
+const sniffer = createSniffer({ scene, data: { trails: SCENT_TRAILS, scents: SCENTS } });
+// clue props are tappable in Vision too (a quick photo of something you already found)
+CLUES.forEach((c) => {
+  const entry = world.animated.clueProps.get(c.id);
+  if (entry) entry.group.userData.clueId = c.id;
+});
+
+// World point -> screen point (for Polaroids of clues found with E)
+const _proj = new THREE.Vector3();
+function toScreen(x, y, z) {
+  _proj.set(x, y, z).project(camera);
+  return { x: (_proj.x * 0.5 + 0.5) * window.innerWidth, y: (-_proj.y * 0.5 + 0.5) * window.innerHeight, onScreen: _proj.z < 1 && Math.abs(_proj.x) < 1.1 && Math.abs(_proj.y) < 1.1 };
+}
+
 function updateTimeLabel() {
   const p = atmosphere.periodName();
   const btn = document.getElementById('timeBtn');
@@ -223,6 +272,7 @@ function updateParticles(dt) {
 const state = {
   started: false,
   paused: false,
+  microFound: new Set(),
   activeChar: 'shawn', // 'shawn' | 'gus'
   driving: false,
   carSpeed: 0,
@@ -252,7 +302,9 @@ function saveGame() {
   save.episodes[EPISODE_ID] = {
     foundClues: [...state.foundClues],
     solvedDeductions: [...state.solvedDeductions],
-    caseSolved: state.caseSolved
+    caseSolved: state.caseSolved,
+    microFound: [...state.microFound],
+    notebook: notebook.toJSON()
   };
   save.global.pineapples = [...state.foundPineapples];
   save.global.activeChar = state.activeChar;
@@ -267,6 +319,10 @@ function loadGame() {
   state.foundClues = new Set((ep.foundClues || []).filter((id) => CLUES.some((c) => c.id === id)));
   state.solvedDeductions = new Set((ep.solvedDeductions || []).filter((id) => DEDUCTIONS.some((d) => d.id === id)));
   state.caseSolved = !!ep.caseSolved;
+  state.microFound = new Set((ep.microFound || []).filter((id) => MICRO_CLUES.some((m) => m.id === id)));
+  vision.setFound([...state.microFound]);
+  notebook.load(ep.notebook);
+  sniffer.setFollowed([...notebook.nb.trails]);
   state.foundPineapples = new Set(save.global.pineapples.filter((id) => PINEAPPLES.some((p) => p.id === id)));
   state.activeChar = save.global.activeChar;
   if (typeof save.global.timeHour === 'number') atmosphere.setHour(save.global.timeHour);
@@ -588,29 +644,10 @@ function finishCase() {
 }
 
 // ============================================
-// MEMORY LOG OVERLAY (R)
+// CASE NOTEBOOK (R)
 // ============================================
 function renderMemoryLog() {
-  const c = CLUES[state.memoryIndex];
-  const unlocked = state.foundClues.has(c.id);
-  document.getElementById('visionStage').textContent = `SHAWN'S RECALL · 0${state.memoryIndex + 1}`;
-  document.getElementById('visionLocation').textContent = c.location;
-  document.getElementById('visionHeadline').textContent = unlocked ? c.headline : 'Unexamined Lead';
-  document.getElementById('visionDescription').textContent = unlocked
-    ? c.desc
-    : 'Track down this micro-clue in Santa Barbara using Shawn’s 3D Vision (V) or Gus’s Super Sniffer (V).';
-  document.getElementById('visionClue').textContent = unlocked
-    ? c.fact
-    : `Hint: Search around ${c.location}.`;
-
-  const gusEl = document.getElementById('visionGusNote');
-  if (unlocked) {
-    gusEl.textContent = c.gusInsight;
-    gusEl.classList.remove('hidden');
-  } else {
-    gusEl.classList.add('hidden');
-  }
-  document.getElementById('visionCount').textContent = `${state.memoryIndex + 1} / ${CLUES.length}`;
+  notebook.render();
 }
 
 // ============================================
@@ -683,6 +720,8 @@ function interact() {
     state.driving = true;
     state.visionActive = false;
     state.snifferActive = false;
+    vision.deactivate();
+    sniffer.setActive(false);
     shawnMesh.visible = false;
     gusMesh.visible = false;
     audio.playClick();
@@ -719,10 +758,17 @@ function interact() {
       audio.playClueFound();
       spawnBurst(new THREE.Vector3(c.x, 0.4, c.z), '#4fd1be', 20, 4.5);
       showToast(`CLUE LOGGED · ${c.name.toUpperCase()}`);
-      saveGame();
+      const sp = toScreen(c.x, 0.6, c.z);
+      vision.queueSnap(sp.onScreen ? sp.x : window.innerWidth / 2, sp.onScreen ? sp.y : window.innerHeight / 2, c.name, { kind: 'clue', id: c.id, fact: c.fact });
       updateHUD();
     }
     const isShawn = state.activeChar === 'shawn';
+    // Gus-exclusive research: his lab note only lands in the notebook when Gus does the inspecting
+    if (!isShawn && !notebook.nb.gusNotes.has(c.id)) {
+      notebook.nb.gusNotes.add(c.id);
+      showToast(`🧪 GUS LAB NOTE · ${c.name}`);
+    }
+    saveGame();
     openDialogue([
       {
         speaker: isShawn ? 'SHAWN' : 'GUS',
@@ -732,7 +778,9 @@ function interact() {
       {
         speaker: isShawn ? 'GUS' : 'SHAWN',
         role: isShawn ? 'Research & Reality Check' : 'Lead “Psychic” Detective',
-        text: isShawn ? c.gusInsight : `I’ve heard it both ways, Gus. Added "${c.name}" to the Case Board (B)!`
+        text: isShawn
+          ? 'Shawn, switch to me (TAB) and inspect it again. I can run the science on this.'
+          : `${c.gusInsight} I’ve heard it both ways, Gus. Added "${c.name}" to the Case Board (B)!`
       }
     ]);
     return;
@@ -862,19 +910,27 @@ function toggleAbility() {
     state.visionActive = !state.visionActive;
     state.snifferActive = false;
     audio.playVisionToggle(state.visionActive, false);
-    if (state.visionActive) showToast("SHAWN'S VISION · Golden beacons highlight unfound clues!");
+    if (state.visionActive) {
+      vision.activate();
+      haptic(settings, 25);
+      showToast("SHAWN'S VISION · Memory echoes replay 2:10–2:25. Tap a glint to snap it!");
+    } else vision.deactivate();
   } else {
     state.snifferActive = !state.snifferActive;
     state.visionActive = false;
+    vision.deactivate();
     audio.playVisionToggle(state.snifferActive, true);
-    if (state.snifferActive) showToast("GUS'S SUPER SNIFFER · Tracking scented clues in 3D!");
+    if (state.snifferActive) showToast("GUS'S SUPER SNIFFER · Follow a scent ribbon to where it leads.");
   }
+  sniffer.setActive(state.snifferActive);
   updateCharacterUI();
 }
 
 function switchPartner() {
   if (!state.started || state.dialogueOpen || isAnyModalOpen()) return;
   state.activeChar = state.activeChar === 'shawn' ? 'gus' : 'shawn';
+  vision.deactivate();
+  sniffer.setActive(false);
   state.visionActive = false;
   state.snifferActive = false;
   audio.playClick();
@@ -1006,8 +1062,22 @@ canvas.addEventListener('pointerdown', (e) => {
   lastMouseX = e.clientX;
   lastMouseY = e.clientY;
 });
+let downX = 0;
+let downY = 0;
+let downAt = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  downX = e.clientX;
+  downY = e.clientY;
+  downAt = performance.now();
+});
 window.addEventListener('pointerup', (e) => {
   if (e.pointerId === dragId) isDragging = false;
+  // A short tap (not a drag) on the scene inspects whatever glints under it while Vision is on
+  if (e.target === canvas && playable() && vision.active && Math.hypot(e.clientX - downX, e.clientY - downY) < 10 && performance.now() - downAt < 400) {
+    const groups = [];
+    world.animated.clueProps.forEach((entry) => groups.push(entry.group));
+    vision.tryInspect(e.clientX, e.clientY, groups);
+  }
 });
 window.addEventListener('pointercancel', () => (isDragging = false));
 window.addEventListener('pointermove', (e) => {
@@ -1110,15 +1180,6 @@ document.getElementById('memoryBtn').onclick = () => {
   renderMemoryLog();
   document.getElementById('visionOverlay').classList.remove('hidden');
 };
-document.getElementById('visionPrev').onclick = () => {
-  state.memoryIndex = (state.memoryIndex - 1 + CLUES.length) % CLUES.length;
-  renderMemoryLog();
-};
-document.getElementById('visionNext').onclick = () => {
-  state.memoryIndex = (state.memoryIndex + 1) % CLUES.length;
-  renderMemoryLog();
-};
-document.getElementById('closeVision').onclick = () => document.getElementById('visionOverlay').classList.add('hidden');
 document.getElementById('mapBtn').onclick = () => document.getElementById('mapOverlay').classList.toggle('hidden');
 document.getElementById('cornerMinimap').onclick = () => document.getElementById('mapOverlay').classList.toggle('hidden');
 document.getElementById('closeMap').onclick = () => document.getElementById('mapOverlay').classList.add('hidden');
@@ -1383,6 +1444,23 @@ function animate() {
   updateParticles(dt);
   updateCamera();
   atmosphere.update(dt, camera.position);
+  const actorPos = getActiveActor().position;
+  vision.update(dt, elapsed, actorPos);
+  if (vision.active) {
+    TIMELINE_EVENTS.forEach((ev, i) => {
+      if (Math.abs(vision.t - ev.t) < 0.35 && notebook.learnEvent(i)) {
+        showToast(`🕑 ${vision.clockLabel(ev.t).replace(/:\d\d (AM|PM)$/, ' $1')} · ${ev.label}`);
+        saveGame();
+      }
+    });
+  }
+  const reached = sniffer.update(dt, elapsed, actorPos);
+  if (reached) {
+    notebook.nb.trails.add(reached.id);
+    audio.playClueFound();
+    showToast(`👃 TRAIL FOLLOWED · ${reached.scent.label} led to ${reached.endLabel}`);
+    saveGame();
+  }
   // Vision / Sniffer screen grade eases in and out
   const ease = Math.min(1, dt * 5);
   postfx.fx.vision += ((state.visionActive ? 1 : 0) - postfx.fx.vision) * ease;
@@ -1408,6 +1486,11 @@ function animate() {
 
   if (state.started) updateTimeLabel();
   postfx.render(dt, elapsed);
+  const snap = vision.afterRender();
+  if (snap) {
+    notebook.addPhoto(snap);
+    saveGame();
+  }
 }
 
 function onResize() {
@@ -1426,7 +1509,7 @@ watchContextLoss(canvas, {
 
 // Test hooks for headless screenshots (tools/render) and debugging. Only with ?debug=1.
 if (/[?&]debug=1/.test(location.search)) {
-  window.__psychDebug = { renderer, scene, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
+  window.__psychDebug = { renderer, scene, vision, sniffer, notebook, toScreen, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
 }
 
 updateHUD();

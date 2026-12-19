@@ -29,8 +29,11 @@ Fan-made 3D detective game. Three.js r160 from a pinned CDN, vanilla ES modules,
 | `js/shaders.js` | GLSL: Gerstner ocean, sky dome (sun, moon, stars, clouds), Vision/Sniffer screen grade |
 | `js/atmosphere.js` | Real-time clock blending Morning / Golden Afternoon / Sunset / Coastal Night |
 | `js/postfx.js` | EffectComposer chain (bloom on High) + grade pass; off on Low |
+| `js/vision.js` | Shawn's Vision: freeze-frame, hologram echoes, 2:10–2:25 timeline scrubber, tap-to-inspect micro-clues, Polaroid capture |
+| `js/sniffer.js` | Gus's Super Sniffer: ribbon scent trails, scent chip, trail-followed detection |
+| `js/notebook.js` | Case Notebook overlay (R): Photos, Timeline, Gus's notes; save/load |
 | `js/characters.js` | Procedural characters and the Blueberry |
-| `js/caseData.js` | Episode 1 clues, deductions, pineapples, suspects, reveal steps |
+| `js/caseData.js` | Episode 1 clues, deductions, pineapples, suspects, reveal steps, plus Vision/Sniffer data (timeline, echoes, micro-clues, scent trails) |
 | `js/audio.js` | Procedural Web Audio (music bus + SFX bus) |
 | `js/minimap.js` | Corner radar and full map |
 | `tools/smoke/` | Dev-only headless test (jsdom + stubbed WebGL). Not shipped, not loaded by the game |

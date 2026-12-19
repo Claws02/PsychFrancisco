@@ -157,6 +157,7 @@ for (const p of plan) {
     if (p.yaw !== undefined) dbg.state.camYaw = p.yaw;
     if (p.pitch !== undefined) dbg.state.camPitch = p.pitch;
     if (p.state) Object.assign(dbg.state, p.state);
+    if (p.vision) Object.assign(dbg.vision.st, p.vision);
     if (p.stats) {
       const r = dbg.renderer;
       r.info.autoReset = false;

@@ -49,10 +49,10 @@ A headless check (jsdom + stubbed WebGL) that loads every module, starts a case,
 | `W A S D` / Arrow Keys | Move on foot / Drive the Blueberry |
 | Mouse Drag + Scroll | Orbit & zoom camera |
 | `E` | Interact (inspect clues, talk, grab pineapples, enter/exit Blueberry) |
-| `V` | Toggle Shawn's 3D Vision / Gus's Super Sniffer |
+| `V` | Shawn's Vision (memory echoes + 2:10–2:25 timeline; click or tap a glint to snap a Polaroid) / Gus's Super Sniffer (follow scent ribbons) |
 | `TAB` | Switch between Shawn & Gus |
 | `B` | Open Evidence Corkboard |
-| `R` | Open Memory Reconstruction Archive |
+| `R` | Case Notebook: Polaroids, reconstructed timeline, Gus's notes |
 | `M` | Expand City GPS Map |
 | `T` | Skip ahead to the next time of day (Morning / Golden Afternoon / Sunset / Coastal Night). The clock also moves on its own: a full day takes 24 minutes |
 | `H` / `SPACE` | Honk Blueberry horn / Handbrake drift (while driving) |
