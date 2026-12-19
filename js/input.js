@@ -10,6 +10,7 @@ const KEY_ACTIONS = {
   m: 'map',
   t: 'time',
   h: 'horn',
+  q: 'radio',
   p: 'pause',
   escape: 'back',
   enter: 'confirm',
@@ -29,6 +30,7 @@ const PAD_ACTIONS = {
   9: 'pause', // Menu / Options
   11: 'time', // R3
   12: 'horn', // D-pad up
+  14: 'radio', // D-pad left
   15: 'time' // D-pad right
 };
 const PAD_HOLDS = { 1: 'drift', 10: 'sprint' };

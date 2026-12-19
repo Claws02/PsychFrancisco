@@ -13,6 +13,8 @@ export function createPostFX(renderer, scene, camera) {
   let bloom = null;
   let grade = null;
   let enabled = false;
+  let renderPass = null;
+  let current = scene; // the outdoor scene, or an interior while the player is inside
   const fx = { vision: 0, sniffer: 0, flash: 0 };
 
   function build(q) {
@@ -30,7 +32,8 @@ export function createPostFX(renderer, scene, camera) {
     composer = new EffectComposer(renderer, rt);
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(window.innerWidth, window.innerHeight);
-    composer.addPass(new RenderPass(scene, camera));
+    renderPass = new RenderPass(current, camera);
+    composer.addPass(renderPass);
     if (q.bloom) {
       bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.38, 0.55, 0.86);
       composer.addPass(bloom);
@@ -51,13 +54,17 @@ export function createPostFX(renderer, scene, camera) {
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(window.innerWidth, window.innerHeight);
     },
+    setScene(s) {
+      current = s;
+      if (renderPass) renderPass.scene = s;
+    },
     // Night makes lamps and windows bloom a little more.
     setBloom(strength) {
       if (bloom) bloom.strength = strength;
     },
     render(dt, elapsed) {
       if (!enabled || !composer) {
-        renderer.render(scene, camera);
+        renderer.render(current, camera);
         return;
       }
       const u = grade.uniforms;
