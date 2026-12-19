@@ -1,4 +1,4 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 
 const stdMat = (color, roughness = 0.8, metalness = 0.05) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -160,6 +160,15 @@ export function animateCharacter(char, dt, moveSpeed, elapsed) {
     u.rightArm.rotation.x *= 0.82;
     u.rig.position.y = Math.sin(elapsed * 2.4 + u.walkPhase) * 0.02;
   }
+}
+
+// Snap a character to a still standing pose (used when a cutscene or interrogation teleports them mid-stride).
+export function resetPose(char) {
+  const u = char && char.userData;
+  if (!u || !u.leftLeg) return;
+  u.leftLeg.rotation.x = u.rightLeg.rotation.x = 0;
+  u.leftArm.rotation.x = u.rightArm.rotation.x = 0;
+  u.rig.position.y = 0;
 }
 
 // Create the iconic 2002 Blue Toyota Echo hatchback ("The Blueberry")

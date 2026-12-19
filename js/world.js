@@ -1,10 +1,97 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
+import * as TX from './textures.js';
+import { createOceanMaterial, createSkyMaterial } from './shaders.js';
+import { QUALITY } from './settings.js';
+import { buildDistricts, hillHeight, onDock } from './districts.js';
 
 const mat = (color, roughness = 0.88, metalness = 0.04) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
+// Textured material: a procedural set (map/bump/rough) tiled rx by ry, tinted by color.
+const tmat = (set, rx, ry, color = '#ffffff', roughness = 0.9, bumpScale = 0.6) => {
+  const t = TX.withRepeat(set, rx, ry);
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02, bumpScale, ...t });
+};
+
+// Collects many copies of the same mesh and emits one InstancedMesh per (geometry, material) pair.
+function createInstancer(scene) {
+  const groups = new Map();
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const v = new THREE.Vector3();
+  const sc = new THREE.Vector3(1, 1, 1);
+  return {
+    add(key, geometry, material, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, color = null) {
+      if (!groups.has(key)) groups.set(key, { geometry, material, mats: [], colors: [], shadow: true });
+      e.set(rx, ry, rz);
+      q.setFromEuler(e);
+      m4.compose(v.set(x, y, z), q, sc.set(sx, sy, sz));
+      const g = groups.get(key);
+      g.mats.push(m4.clone());
+      g.colors.push(color);
+    },
+    noShadow(key) {
+      if (groups.has(key)) groups.get(key).shadow = false;
+    },
+    build() {
+      const out = {};
+      groups.forEach((g, key) => {
+        const im = new THREE.InstancedMesh(g.geometry, g.material, g.mats.length);
+        g.mats.forEach((m, i) => im.setMatrixAt(i, m));
+        if (g.colors.some(Boolean)) {
+          const c = new THREE.Color();
+          g.colors.forEach((col, i) => im.setColorAt(i, c.set(col || '#ffffff')));
+        }
+        im.castShadow = g.shadow;
+        im.receiveShadow = true;
+        im.instanceMatrix.needsUpdate = true;
+        scene.add(im);
+        out[key] = im;
+      });
+      return out;
+    }
+  };
+}
+
+// Uniform grid so collision checks only test nearby boxes instead of every collider in town.
+function createCollisionGrid(colliders, cell = 8) {
+  const grid = new Map();
+  const key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
+  colliders.forEach((c, i) => {
+    for (let cx = Math.floor(c.minX / cell); cx <= Math.floor(c.maxX / cell); cx++) {
+      for (let cz = Math.floor(c.minZ / cell); cz <= Math.floor(c.maxZ / cell); cz++) {
+        const k = key(cx, cz);
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(i);
+      }
+    }
+  });
+  return (x, z, r) => {
+    const x0 = Math.floor((x - r) / cell);
+    const x1 = Math.floor((x + r) / cell);
+    const z0 = Math.floor((z - r) / cell);
+    const z1 = Math.floor((z + r) / cell);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const list = grid.get(key(cx, cz));
+        if (!list) continue;
+        for (const i of list) {
+          const c = colliders[i];
+          if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ) return true;
+        }
+      }
+    }
+    return false;
+  };
+}
+
+export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quality = 'medium' } = {}) {
+  const Q = QUALITY[quality] || QUALITY.medium;
+  const TS = TX.texSize(quality);
+  const inst = createInstancer(scene);
   const colliders = []; // { minX, maxX, minZ, maxZ }
+  const occluders = []; // meshes the follow camera must not pass through
   const animated = {
     palms: [],
     boats: [],
@@ -14,8 +101,13 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
     lampLights: [],
     clueProps: new Map(),
     pineappleProps: new Map(),
-    scentParticles: []
+    scentParticles: [],
+    fronds: null,
+    gullWings: null
   };
+
+  // Ground height for placing episode props (wharf/dock planks and the lighthouse hill)
+  const groundAt = (x, z) => (z < -33.5 && Math.abs(x) < 8.5) || (z < -38.4 && onDock(x, z)) ? 0.22 : hillHeight(x, z);
 
   const addBox = (parent, x, y, z, w, h, d, material, collide = false) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -24,6 +116,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
     m.receiveShadow = true;
     parent.add(m);
     if (collide) {
+      occluders.push(m);
       colliders.push({
         minX: x - w / 2 - 0.35,
         maxX: x + w / 2 + 0.35,
@@ -43,6 +136,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
     return m;
   };
 
+  const signMats = [];
   const makeSign = (text, x, y, z, w, h, bg = '#1e3f4f', fg = '#f4cf58', rotY = 0) => {
     const c = document.createElement('canvas');
     c.width = 512;
@@ -55,38 +149,73 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
     ctx.strokeRect(8, 8, 496, 112);
     ctx.fillStyle = fg;
     ctx.font = '900 66px "Barlow Condensed", Arial, sans-serif';
+    // Shrink long names so they always fit inside the frame
+    const tw = ctx.measureText(text).width;
+    if (tw > 460) ctx.font = `900 ${Math.floor((66 * 460) / tw)}px "Barlow Condensed", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 256, 66);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ map: tex })
-    );
+    // Lit like the buildings by day, with a soft glow after dark (emissive follows the lamps)
+    const signMat = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.25, roughness: 0.6 });
+    signMats.push(signMat);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMat);
     m.position.set(x, y, z);
     m.rotation.y = rotY;
     scene.add(m);
     return m;
   };
 
+  const stuccoSet = TX.stucco(TS);
+  const terraSet = TX.terracotta(TS);
   const mats = {
-    grass: mat('#88b490', 0.95),
-    road: mat('#445158', 0.9),
-    sidewalk: mat('#dcd0b4', 0.92),
-    sand: mat('#e0cb9d', 0.96),
-    wood: mat('#9b734e', 0.88),
+    grass: tmat(TX.grass(TS), 60, 38, '#ffffff', 0.95, 0.4),
+    road: tmat(TX.asphalt(TS), 1, 1, '#ffffff', 0.92, 0.5), // per-road repeat set below
+    sidewalk: tmat(TX.concrete(TS), 20, 1, '#ffffff', 0.9, 0.4),
+    sand: tmat(TX.sand(TS), 40, 3, '#ffffff', 0.97, 0.8),
+    wood: tmat(TX.planks(TS), 4, 8, '#ffffff', 0.9, 0.7),
     woodDark: mat('#6c4f35', 0.9),
     glass: new THREE.MeshStandardMaterial({ color: '#78b4be', roughness: 0.18, metalness: 0.45 }),
-    terracotta: mat('#bd6249', 0.85),
+    window: new THREE.MeshStandardMaterial({
+      color: '#5f8f9a', roughness: 0.15, metalness: 0.5,
+      emissive: '#ffffff', emissiveMap: TX.windowGlow(128).map, emissiveIntensity: 0
+    }),
+    frame: mat('#efe6d2', 0.8),
+    terracotta: tmat(terraSet, 3, 3, '#ffffff', 0.85, 0.9),
     dark: mat('#22333d', 0.85),
     yellow: mat('#f4c84a', 0.5)
   };
+  // Asphalt with wear bands running along the road. alongX rotates the texture for east-west roads.
+  const roadMat = (len, width, alongX = false) => {
+    const m = tmat(TX.asphalt(TS), width / 6, len / 6, '#ffffff', 0.92, 0.5);
+    if (alongX) ['map', 'bumpMap', 'roughnessMap'].forEach((k) => m[k] && (m[k].rotation = Math.PI / 2));
+    return m;
+  };
+  const wallMats = new Map();
+  const wallMat = (color, w, h) => {
+    const k = `${color}|${Math.round(w)}|${Math.round(h)}`;
+    if (!wallMats.has(k)) wallMats.set(k, tmat(stuccoSet, Math.max(1, w / 4), Math.max(1, h / 4), color, 0.95, 0.5));
+    return wallMats.get(k);
+  };
+  const roofMats = new Map();
+  const roofMat = (color, w) => {
+    const k = `${color}|${Math.round(w)}`;
+    if (!roofMats.has(k)) roofMats.set(k, tmat(terraSet, Math.max(1.5, w / 3), Math.max(1.5, w / 4), new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.55), 0.85, 0.9));
+    return roofMats.get(k);
+  };
+
+  // Sky dome (follows the camera; drawn first, always at the far plane)
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), createSkyMaterial());
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  scene.add(sky);
 
   // Ground
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 220), mats.grass);
+  // Town ground stops where the beach starts, so the ocean is never hidden under grass
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 152), mats.grass);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(0, -0.1, 15);
+  ground.position.set(0, -0.1, 49);
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -97,70 +226,116 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
   beach.receiveShadow = true;
   scene.add(beach);
 
-  // Animated Ocean Plane (z < -38)
-  const oceanGeo = new THREE.PlaneGeometry(260, 110, 48, 22);
+  // GLSL ocean (z < -38): Gerstner waves, depth colour, shoreline + crest foam, sun glint
+  const segs = quality === 'high' ? 160 : quality === 'medium' ? 110 : 64;
+  const oceanGeo = new THREE.PlaneGeometry(320, 160, segs, Math.round(segs / 2));
   oceanGeo.rotateX(-Math.PI / 2);
-  const oceanBaseY = new Float32Array(oceanGeo.attributes.position.count);
-  for (let i = 0; i < oceanBaseY.length; i++) oceanBaseY[i] = oceanGeo.attributes.position.getY(i);
-  const oceanMat = new THREE.MeshStandardMaterial({
-    color: '#2d8ea3',
-    roughness: 0.22,
-    metalness: 0.25,
-    flatShading: true
-  });
-  const ocean = new THREE.Mesh(oceanGeo, oceanMat);
-  ocean.position.set(0, -0.45, -92);
-  ocean.receiveShadow = true;
+  const ocean = new THREE.Mesh(oceanGeo, createOceanMaterial({ shoreZ: -40.5 }));
+  ocean.position.set(0, -0.62, -116);
+  ocean.frustumCulled = false;
   scene.add(ocean);
 
-  // Shoreline Foam Strip
-  const foam = new THREE.Mesh(
-    new THREE.PlaneGeometry(220, 1.8),
-    new THREE.MeshBasicMaterial({ color: '#e6f5f5', transparent: true, opacity: 0.55 })
+  // Wet sand band where the surf reaches
+  const wet = new THREE.Mesh(
+    new THREE.PlaneGeometry(220, 2.4),
+    new THREE.MeshStandardMaterial({ color: '#b9a477', roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0.75 })
   );
-  foam.rotation.x = -Math.PI / 2;
-  foam.position.set(0, -0.02, -39.2);
-  scene.add(foam);
+  wet.rotation.x = -Math.PI / 2;
+  wet.position.set(0, -0.03, -39.4);
+  wet.receiveShadow = true;
+  scene.add(wet);
 
   // Waterfront Promenade Boardwalk
   addBox(scene, 0, 0.02, -27.2, 165, 0.14, 3.2, mat('#e7d8ba'));
 
   // Roads: Cabrillo Blvd (z = -22), State St (z = 14), Cross streets (x = -18, x = 26)
-  addBox(scene, 0, 0.03, -22, 155, 0.1, 8.2, mats.road);
-  addBox(scene, 0, 0.03, 14, 155, 0.1, 8.8, mats.road);
-  addBox(scene, -18, 0.02, 2, 7.2, 0.1, 60, mats.road);
-  addBox(scene, 26, 0.02, 2, 7.2, 0.1, 60, mats.road);
+  // Asphalt runs lengthwise along each road (texture v axis follows the road)
+  const roadEW = (z, w) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(155, 0.1, w), roadMat(155, w, true));
+    m.position.set(0, 0.03, z);
+    m.receiveShadow = true;
+    scene.add(m);
+  };
+  const roadNS = (x, w) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 60), roadMat(60, w));
+    m.position.set(x, 0.02, 2);
+    m.receiveShadow = true;
+    scene.add(m);
+  };
+  roadEW(-22, 8.2);
+  roadEW(14, 8.8);
+  roadNS(-18, 7.2);
+  roadNS(26, 7.2);
 
-  // Road dashed markings & crosswalks
+  // Road dashed markings & crosswalks (instanced)
+  const stripeGeo = new THREE.BoxGeometry(1, 0.02, 1);
   const stripeMat = mat('#f3e8ca', 0.9);
   for (let x = -66; x <= 66; x += 8) {
-    addBox(scene, x, 0.09, -22, 3.2, 0.02, 0.22, stripeMat);
-    addBox(scene, x, 0.09, 14, 3.2, 0.02, 0.22, stripeMat);
+    inst.add('stripe', stripeGeo, stripeMat, x, 0.09, -22, 0, 0, 0, 3.2, 1, 0.22);
+    inst.add('stripe', stripeGeo, stripeMat, x, 0.09, 14, 0, 0, 0, 3.2, 1, 0.22);
   }
   for (let z = -15; z <= 26; z += 7) {
-    addBox(scene, -18, 0.08, z, 0.22, 0.02, 2.8, stripeMat);
-    addBox(scene, 26, 0.08, z, 0.22, 0.02, 2.8, stripeMat);
+    inst.add('stripe', stripeGeo, stripeMat, -18, 0.08, z, 0, 0, 0, 0.22, 1, 2.8);
+    inst.add('stripe', stripeGeo, stripeMat, 26, 0.08, z, 0, 0, 0, 0.22, 1, 2.8);
   }
+  // Zebra crosswalks where the cross streets meet Cabrillo and State
+  [-18, 26].forEach((x) => {
+    [-22, 14].forEach((z) => {
+      for (let i = -3; i <= 3; i++) {
+        inst.add('stripe', stripeGeo, stripeMat, x + i * 0.95, 0.095, z + (z < 0 ? 5.2 : -5.4), 0, 0, 0, 0.5, 1, 1.6);
+      }
+    });
+  });
+  inst.noShadow('stripe');
 
   // Sidewalk curbs
+  const curbMat = tmat(TX.concrete(TS), 0.4, 12, '#ffffff', 0.9, 0.3);
   [-14.1, -21.9, 22.1, 29.9].forEach((x) => {
-    addBox(scene, x, 0.12, 2, 0.4, 0.18, 48, mats.sidewalk);
+    addBox(scene, x, 0.12, 2, 0.4, 0.18, 48, curbMat);
+  });
+
+  // Planters with flowers along State Street and outside the Psych office (instanced, per-flower colours)
+  const planterGeo = new THREE.BoxGeometry(1, 1, 1);
+  const planterMat = tmat(stuccoSet, 1, 0.4, '#d9b48c', 0.95, 0.4);
+  const flowerGeo = new THREE.IcosahedronGeometry(0.16, 0);
+  const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  const leafGeo = new THREE.SphereGeometry(0.42, 7, 5);
+  const leafMat = mat('#3f7f55', 0.9);
+  const flowerColors = ['#ff6f91', '#ffd166', '#f78c6b', '#c77dff', '#ff9f1c', '#ffffff'];
+  const planterSpots = [];
+  for (let x = -60; x <= 60; x += 12) if (Math.abs(x - -18) > 5 && Math.abs(x - 26) > 5) planterSpots.push([x + 6, 19.3]);
+  planterSpots.push([-38.5, 8.6], [-29.5, 8.6], [-24, -26.2], [36, 6.9], [48, 6.9]);
+  let fi = 0;
+  planterSpots.forEach(([x, z]) => {
+    inst.add('planter', planterGeo, planterMat, x, 0.28, z, 0, 0, 0, 2.2, 0.56, 0.8);
+    inst.add('planterLeaf', leafGeo, leafMat, x, 0.62, z, 0, 0, 0, 2.3, 0.55, 0.9);
+    for (let i = 0; i < 7; i++) {
+      inst.add('flower', flowerGeo, flowerMat, x - 0.9 + i * 0.3, 0.88 + (i % 2) * 0.07, z + ((i * 37) % 5) * 0.08 - 0.16, 0, 0, 0, 1, 1, 1, flowerColors[fi++ % flowerColors.length]);
+    }
+    colliders.push({ minX: x - 1.3, maxX: x + 1.3, minZ: z - 0.6, maxZ: z + 0.6 });
   });
 
   // ============================================
   // STEARNS WHARF PIER (x: -8.5..8.5, z: -65..-33)
   // ============================================
-  addBox(scene, 0, 0.06, -49.5, 17.4, 0.34, 32, mats.wood);
-  // Pier wood pilings
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.34, 32), tmat(TX.planks(TS), 2.2, 4, '#ffffff', 0.9, 0.8));
+  deck.position.set(0, 0.06, -49.5);
+  deck.castShadow = deck.receiveShadow = true;
+  scene.add(deck);
+  // Pier wood pilings (instanced) with a dark wet band at the waterline
+  const pileGeo = new THREE.CylinderGeometry(0.22, 0.24, 2.6, 8);
+  const wetPileMat = mat('#3c2f24', 0.6);
   for (let x = -7.8; x <= 7.8; x += 3.9) {
     for (let z = -64; z <= -37; z += 4.5) {
-      addCyl(scene, x, -1.15, z, 0.22, 0.24, 2.6, mats.woodDark, 8);
+      inst.add('pile', pileGeo, mats.woodDark, x, -1.15, z);
+      inst.add('pileWet', pileGeo, wetPileMat, x, -0.62, z, 0, 0, 0, 1.06, 0.18, 1.06);
     }
   }
-  // Pier side railings & posts
+  // Pier side railings & posts (instanced)
+  const postGeo = new THREE.BoxGeometry(0.2, 0.9, 0.2);
   for (let z = -64.5; z <= -36; z += 3.2) {
-    addBox(scene, -8.3, 0.65, z, 0.2, 0.9, 0.2, mats.woodDark);
-    addBox(scene, 8.3, 0.65, z, 0.2, 0.9, 0.2, mats.woodDark);
+    inst.add('railPost', postGeo, mats.woodDark, -8.3, 0.65, z);
+    inst.add('railPost', postGeo, mats.woodDark, 8.3, 0.65, z);
   }
   addBox(scene, -8.3, 1.0, -50.2, 0.18, 0.14, 29, mats.woodDark);
   addBox(scene, 8.3, 1.0, -50.2, 0.18, 0.14, 29, mats.woodDark);
@@ -181,26 +356,48 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
   addBox(scene, 5.2, 2.95, -55.5, 4.5, 0.35, 4.2, mat('#ef765e'));
   makeSign('PINEAPPLE WHIP', 5.2, 2.5, -53.65, 3.6, 0.55, '#ef765e', '#fff7e0');
 
-  // Vintage Pier Lamps
-  const makeLamp = (x, z) => {
-    addCyl(scene, x, 1.75, z, 0.11, 0.16, 3.4, mats.dark, 8);
-    const bulbMat = new THREE.MeshStandardMaterial({
-      color: '#fff6d1',
-      emissive: '#ffdf78',
-      emissiveIntensity: 0.5
-    });
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), bulbMat);
-    globe.position.set(x, 3.55, z);
-    scene.add(globe);
-    const pt = new THREE.PointLight('#ffd880', 0, 15, 1.6);
-    pt.position.set(x, 3.5, z);
+  // Vintage lamps: instanced posts + globes, a few real point lights, and soft light pools on the ground.
+  // Point lights are expensive on phones, so High gets 4, Medium 2, Low none; the rest glow via emissive + pools.
+  const lampPostGeo = new THREE.CylinderGeometry(0.11, 0.16, 3.4, 8);
+  const lampArmGeo = new THREE.BoxGeometry(0.5, 0.08, 0.08);
+  const bulbGeo = new THREE.SphereGeometry(0.28, 12, 10);
+  const bulbMat = new THREE.MeshStandardMaterial({ color: '#fff6d1', emissive: '#ffdf78', emissiveIntensity: 0.45 });
+  const poolTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,214,140,1)');
+    gr.addColorStop(1, 'rgba(255,214,140,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const poolGeo = new THREE.PlaneGeometry(1, 1);
+  poolGeo.rotateX(-Math.PI / 2);
+  const lampSpots = [];
+  [-6.8, 6.8].forEach((x) => [-39, -49, -59].forEach((z) => lampSpots.push([x, z, 0.23])));
+  [-40, -10, 14, 38].forEach((x) => lampSpots.push([x, -26.5, 0]));
+  [-46, -30, -6, 10, 40].forEach((x) => lampSpots.push([x, 19.2, 0])); // State Street
+  const maxLights = quality === 'high' ? 4 : quality === 'medium' ? 2 : 0;
+  const lightOrder = [[-6.8, -49], [6.8, -49], [-10, -26.5], [14, -26.5]];
+  lampSpots.forEach(([x, z, y0]) => {
+    inst.add('lampPost', lampPostGeo, mats.dark, x, y0 + 1.75, z);
+    inst.add('lampBulb', bulbGeo, bulbMat, x, y0 + 3.55, z);
+    inst.add('lampPool', poolGeo, poolMat, x, y0 + 0.07, z, 0, 0, 0, 7, 1, 7);
+  });
+  inst.noShadow('lampBulb');
+  inst.noShadow('lampPool');
+  lightOrder.slice(0, maxLights).forEach(([x, z]) => {
+    const pt = new THREE.PointLight('#ffd880', 0, 16, 1.6);
+    pt.position.set(x, z < -33 ? 3.75 : 3.5, z);
     scene.add(pt);
     animated.lampLights.push({ pt, bulbMat });
-  };
-  [-6.8, 6.8].forEach((x) => {
-    [-39, -49, -59].forEach((z) => makeLamp(x, z));
   });
-  [-40, -10, 14, 38].forEach((x) => makeLamp(x, -26.5));
+  const lampState = { bulbMat, poolMat };
 
   // Benches
   const makeBench = (x, z, rotY = 0) => {
@@ -221,12 +418,17 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
   // ============================================
   // SPANISH-COLONIAL BUILDINGS & LANDMARKS
   // ============================================
+  const windowGeo = new THREE.BoxGeometry(0.85, 1.0, 0.08);
+  const frameGeo = new THREE.BoxGeometry(1.05, 1.2, 0.06);
+  const sillGeo = new THREE.BoxGeometry(1.15, 0.1, 0.22);
   const makeBuilding = (x, z, w, d, h, wallColor, roofColor = '#be6248', label = null, signBg = '#1e3f4f') => {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     scene.add(g);
 
-    addBox(g, 0, h / 2, 0, w, h, d, mat(wallColor));
+    occluders.push(addBox(g, 0, h / 2, 0, w, h, d, wallMat(wallColor, w, h)));
+    // Darker plinth along the base
+    addBox(g, 0, 0.3, 0, w + 0.06, 0.6, d + 0.06, mat(new THREE.Color(wallColor).multiplyScalar(0.78).getStyle(), 0.95));
     colliders.push({
       minX: x - w / 2 - 0.5,
       maxX: x + w / 2 + 0.5,
@@ -234,15 +436,25 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
       maxZ: z + d / 2 + 0.5
     });
 
-    // Terracotta roof overhang
-    addBox(g, 0, h + 0.2, 0, w + 0.55, 0.38, d + 0.55, mat(roofColor));
-    addBox(g, 0, h + 0.52, 0, w - 0.4, 0.32, d - 0.4, mat(roofColor));
+    // Terracotta eave + low hip roof (Spanish Colonial Revival)
+    addBox(g, 0, h + 0.12, 0, w + 0.6, 0.24, d + 0.6, mat(new THREE.Color(roofColor).multiplyScalar(0.8).getStyle(), 0.85));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1), roofMat(roofColor, w));
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(w + 0.5, Math.min(2.4, 0.22 * Math.max(w, d)), d + 0.5);
+    roof.position.set(0, h + 0.24 + roof.scale.y / 2, 0);
+    roof.castShadow = roof.receiveShadow = true;
+    g.add(roof);
+    occluders.push(roof);
 
-    // Windows
+    // Windows: instanced glass that glows warm at night, with cream frames and sills
     for (let yy = 1.4; yy < h - 0.6; yy += 1.8) {
       for (let xx = -w / 2 + 1.3; xx <= w / 2 - 1.2; xx += 2.1) {
-        addBox(g, xx, yy, d / 2 + 0.04, 0.85, 1.0, 0.08, mats.glass);
-        addBox(g, xx, yy, -d / 2 - 0.04, 0.85, 1.0, 0.08, mats.glass);
+        [1, -1].forEach((side) => {
+          const zz = z + side * (d / 2 + 0.04);
+          inst.add('window', windowGeo, mats.window, x + xx, yy, zz, 0, side > 0 ? 0 : Math.PI, 0);
+          inst.add('frame', frameGeo, mats.frame, x + xx, yy, z + side * (d / 2 + 0.02));
+          inst.add('sill', sillGeo, mats.frame, x + xx, yy - 0.56, z + side * (d / 2 + 0.1));
+        });
       }
     }
     // Door
@@ -323,41 +535,50 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
     addBox(scene, x + 1.1, 0.04, z + 0.5, 1.1, 0.04, 1.9, mat('#fff4d6'));
   });
 
-  // Curved Swaying Palm Trees
-  const makePalm = (x, z) => {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    scene.add(g);
-
-    const trunkMat = mat('#876342', 0.92);
-    const frondMat = mat('#3c825d', 0.85);
-    const lean = (Math.random() - 0.5) * 0.22;
-
-    for (let i = 0; i < 4; i++) {
-      const seg = addCyl(g, lean * i * 0.45, 0.65 + i * 1.15, 0, 0.28 - i * 0.03, 0.34 - i * 0.03, 1.25, trunkMat, 7);
-      seg.rotation.z = -lean * 0.35;
+  // Curved swaying palm trees: instanced trunks + alpha-cut frond cards. Crowns sway by rewriting frond matrices.
+  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.34, 4.8, 7, 6);
+  {
+    // bend the trunk and add ring bumps
+    const p = trunkGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) + 2.4;
+      const ring = 1 + 0.06 * Math.sin(y * 9);
+      p.setX(i, p.getX(i) * ring + Math.pow(y / 4.8, 2) * 0.55);
+      p.setZ(i, p.getZ(i) * ring);
     }
-
-    const crown = new THREE.Group();
-    crown.position.set(lean * 1.6, 4.7, 0);
-    g.add(crown);
-
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const frond = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 2.7), frondMat);
-      frond.position.set(Math.cos(a) * 1.15, 0.05, Math.sin(a) * 1.15);
-      frond.rotation.y = -a + Math.PI / 2;
-      frond.rotation.x = 0.28;
-      frond.castShadow = true;
-      crown.add(frond);
-    }
-    animated.palms.push({ crown, phase: Math.random() * Math.PI * 2 });
-  };
-
-  for (let x = -58; x <= 58; x += 12) {
-    if (Math.abs(x) > 10) makePalm(x, -29.2);
-    makePalm(x, 19.6);
+    trunkGeo.computeVertexNormals();
+    trunkGeo.translate(0, 2.4, 0);
   }
+  const trunkMat = tmat(TX.planks(TS), 1, 3, '#9a7650', 0.95, 1.0);
+  const frondGeo = new THREE.PlaneGeometry(0.9, 3.0, 1, 4);
+  {
+    const p = frondGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = (p.getY(i) + 1.5) / 3.0; // 0 base .. 1 tip
+      p.setZ(i, -Math.pow(t, 2) * 1.1); // droop
+    }
+    frondGeo.translate(0, 1.5, 0);
+    frondGeo.rotateX(-Math.PI / 2 + 0.25);
+    frondGeo.computeVertexNormals();
+  }
+  const frondMat = new THREE.MeshStandardMaterial({ map: TX.frond(128).map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
+  const palmSpots = [];
+  for (let x = -58; x <= 58; x += 12) {
+    if (Math.abs(x) > 10) palmSpots.push([x, -29.2]);
+    palmSpots.push([x, 19.6]);
+  }
+  const FRONDS = 9;
+  const frondIM = new THREE.InstancedMesh(frondGeo, frondMat, palmSpots.length * FRONDS);
+  frondIM.castShadow = true;
+  frondIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(frondIM);
+  const palmData = palmSpots.map(([x, z], i) => {
+    const scale = 0.9 + ((i * 7) % 5) * 0.05;
+    inst.add('trunk', trunkGeo, trunkMat, x, 0, z, 0, i * 1.7, 0, scale, scale, scale);
+    colliders.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45 });
+    return { x, z, yaw: i * 1.7, top: new THREE.Vector3(x + Math.cos(i * 1.7) * 0.55 * scale, 4.75 * scale, z - Math.sin(i * 1.7) * 0.55 * scale), phase: i * 0.77, scale };
+  });
+  animated.fronds = { mesh: frondIM, palms: palmData, count: FRONDS };
 
   // Bobbing Sailboats in Santa Barbara Harbor
   const makeSailboat = (x, z, sailColor) => {
@@ -394,44 +615,26 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
     scene.add(m);
   });
 
-  // Fluffy Drifting Clouds
-  const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 });
-  for (let i = 0; i < 10; i++) {
-    const cg = new THREE.Group();
-    const cx = -90 + i * 20;
-    const cy = 26 + (i % 3) * 4;
-    const cz = -55 + (i % 4) * 28;
-    cg.position.set(cx, cy, cz);
-    for (let j = 0; j < 3; j++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(2.6 + (j === 1 ? 1.1 : 0), 8, 6), cloudMat);
-      puff.position.set((j - 1) * 2.5, j === 1 ? 0.6 : 0, 0);
-      puff.scale.set(1.3, 0.7, 0.9);
-      cg.add(puff);
-    }
-    scene.add(cg);
-    animated.clouds.push({ mesh: cg, speed: 0.8 + (i % 3) * 0.35 });
-  }
+  // Clouds are drawn by the sky shader (two drifting layers), so no cloud meshes here.
 
-  // Circling Seagulls above the Pier
-  const gullMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  for (let i = 0; i < 6; i++) {
-    const g = new THREE.Group();
-    const wL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.22), gullMat);
-    wL.position.x = -0.35;
-    const wR = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.22), gullMat);
-    wR.position.x = 0.35;
-    g.add(wL, wR);
-    scene.add(g);
+  // Circling seagulls: one instanced mesh holds every wing; matrices update each frame.
+  const wingGeo = new THREE.BoxGeometry(0.7, 0.05, 0.22);
+  wingGeo.translate(0.35, 0, 0);
+  const gullCount = 8;
+  const wingIM = new THREE.InstancedMesh(wingGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }), gullCount * 2);
+  wingIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  wingIM.frustumCulled = false;
+  scene.add(wingIM);
+  for (let i = 0; i < gullCount; i++) {
     animated.gulls.push({
-      mesh: g,
-      wL,
-      wR,
-      radius: 14 + i * 3.5,
+      radius: 14 + i * 3.2,
       height: 11 + (i % 3) * 2.5,
       angle: i * 1.1,
-      speed: 0.35 + (i % 2) * 0.14
+      speed: 0.35 + (i % 2) * 0.14,
+      pos: new THREE.Vector3()
     });
   }
+  animated.gullWings = wingIM;
 
   // Ambient Traffic Cars on Cabrillo Blvd & State St
   const trafficColors = ['#d96552', '#f0c44d', '#589f86', '#f2ede2'];
@@ -455,7 +658,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
   // ============================================
   cluesData.forEach((clue) => {
     const g = new THREE.Group();
-    g.position.set(clue.x, clue.z < -33 && Math.abs(clue.x) < 9 ? 0.25 : 0.08, clue.z);
+    g.position.set(clue.x, groundAt(clue.x, clue.z) + 0.05, clue.z);
     scene.add(g);
 
     // Physical clue prop
@@ -472,6 +675,17 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
       prop = addBox(g, 0, 0.12, 0, 0.48, 0.05, 0.62, mat('#fffdf5', 0.9));
     } else if (clue.propType === 'keycard') {
       prop = addBox(g, 0, 0.12, 0, 0.44, 0.06, 0.3, mat('#4fd1be', 0.3, 0.4));
+    } else if (clue.propType === 'cup') {
+      // a tipped-over smoothie cup with a straw
+      prop = addCyl(g, 0, 0.14, 0, 0.12, 0.09, 0.32, mat('#8fe388', 0.5), 10);
+      prop.rotation.z = Math.PI / 2;
+      addCyl(g, -0.22, 0.17, 0, 0.015, 0.015, 0.22, mat('#f4f2ec'), 5).rotation.z = Math.PI / 2;
+    } else if (clue.propType === 'lantern') {
+      prop = addCyl(g, 0, 0.2, 0, 0.14, 0.16, 0.32, mats.dark, 8);
+      addCyl(g, 0, 0.42, 0, 0.12, 0.12, 0.14, new THREE.MeshStandardMaterial({ color: '#7cff8a', emissive: '#7cff8a', emissiveIntensity: 1.2, transparent: true, opacity: 0.85 }), 8);
+    } else if (clue.propType === 'clipboard') {
+      prop = addBox(g, 0, 0.1, 0, 0.36, 0.03, 0.5, mat('#8a6240', 0.8));
+      addBox(g, 0, 0.12, 0.02, 0.3, 0.01, 0.4, mat('#fffdf5', 0.9));
     } else {
       prop = addBox(g, 0, 0.18, 0, 0.46, 0.08, 0.62, mat('#8a6240', 0.8));
     }
@@ -518,7 +732,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
   // ============================================
   pineapplesData.forEach((p) => {
     const g = new THREE.Group();
-    const baseY = p.z < -33 && Math.abs(p.x) < 9 ? 0.55 : 0.45;
+    const baseY = groundAt(p.x, p.z) + 0.45;
     g.position.set(p.x, baseY, p.z);
     scene.add(g);
 
@@ -543,36 +757,61 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
     animated.pineappleProps.set(p.id, { group: g, baseY, collected: false });
   });
 
-  // Collision check helper
+  // Phase 5 districts: West Beach, Marina, Lighthouse hill, State Street storefronts, S.B.P.D. plaza
+  const districts = buildDistricts({ scene, addBox, addCyl, mat, mats, tmat, TX, TS, inst, colliders, occluders, makeSign, quality });
+
+  // Build every instanced batch now that all props are placed
+  const instanced = inst.build();
+
+  // Collision: world bounds + ocean edge + spatial grid of building/prop boxes
+  const gridHit = createCollisionGrid(colliders, 8);
   const isBlocked = (x, z, radius = 0.65) => {
-    // World bounds
-    if (x < -68 || x > 68 || z < -64.5 || z > 30) return true;
-    // Ocean boundary (allow walking/driving onto Stearns Wharf pier x in [-7.8, 7.8])
-    if (z < -38.5 && (x < -7.7 || x > 7.7)) return true;
-    for (const c of colliders) {
-      if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
-        return true;
-      }
-    }
-    return false;
+    if (x < -96 || x > 100 || z < -64.5 || z > 30) return true;
+    // Ocean boundary (allow walking/driving onto Stearns Wharf pier x in [-7.8, 7.8] and the marina docks)
+    if (z < -38.5 && (x < -7.7 || x > 7.7) && !onDock(x, z)) return true;
+    return gridHit(x, z, radius);
   };
+
+  // Night lighting hook (called by the atmosphere every frame)
+  const setLighting = ({ lamps, windows }) => {
+    lampState.bulbMat.emissiveIntensity = 0.45 + lamps * 1.1;
+    lampState.poolMat.opacity = Math.min(0.75, lamps * 0.38);
+    animated.lampLights.forEach((l) => (l.pt.intensity = lamps * 1.6));
+    mats.window.emissiveIntensity = windows * 0.95;
+    signMats.forEach((m) => (m.emissiveIntensity = 0.25 + lamps * 0.3));
+    districts.setNight(lamps);
+  };
+
+  // Ground height under a point: wharf and marina deck planks, the lighthouse hill, else 0
+  const heightAt = groundAt;
+
+  // Scratch objects for per-frame instance updates
+  const _m = new THREE.Matrix4();
+  const _q = new THREE.Quaternion();
+  const _e = new THREE.Euler();
+  const _s = new THREE.Vector3();
+  const _p = new THREE.Vector3();
 
   // Per-frame environment animation
   const updateWorld = (dt, elapsed, visionActive, snifferActive) => {
-    // Ocean gentle waves
-    const pos = oceanGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const vx = pos.getX(i);
-      const vz = pos.getZ(i);
-      pos.setY(i, oceanBaseY[i] + Math.sin(vx * 0.14 + elapsed * 1.6) * 0.22 + Math.cos(vz * 0.18 + elapsed * 1.2) * 0.16);
+    districts.animate(dt, elapsed);
+    // Palm sway: rewrite each frond's matrix around its crown
+    const F = animated.fronds;
+    let k = 0;
+    for (const p of F.palms) {
+      const swayX = Math.cos(elapsed * 1.1 + p.phase) * 0.05;
+      const swayZ = Math.sin(elapsed * 1.4 + p.phase) * 0.07;
+      for (let i = 0; i < F.count; i++) {
+        const a = (i / F.count) * Math.PI * 2 + p.yaw;
+        const flutter = Math.sin(elapsed * 2.3 + p.phase + i) * 0.05;
+        _e.set(swayX + flutter, a, swayZ, 'YXZ');
+        _q.setFromEuler(_e);
+        _s.setScalar(p.scale);
+        _m.compose(p.top, _q, _s);
+        F.mesh.setMatrixAt(k++, _m);
+      }
     }
-    pos.needsUpdate = true;
-
-    // Palm sway
-    for (const p of animated.palms) {
-      p.crown.rotation.z = Math.sin(elapsed * 1.4 + p.phase) * 0.07;
-      p.crown.rotation.x = Math.cos(elapsed * 1.1 + p.phase) * 0.05;
-    }
+    F.mesh.instanceMatrix.needsUpdate = true;
 
     // Sailboats bob
     for (const b of animated.boats) {
@@ -580,25 +819,20 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
       b.mesh.rotation.z = Math.sin(elapsed * 1.2 + b.phase) * 0.06;
     }
 
-    // Clouds drift
-    for (const c of animated.clouds) {
-      c.mesh.position.x += c.speed * dt;
-      if (c.mesh.position.x > 110) c.mesh.position.x = -110;
-    }
-
-    // Seagulls circle & flap
-    for (const g of animated.gulls) {
+    // Seagulls circle & flap (two wing instances per gull)
+    animated.gulls.forEach((g, i) => {
       g.angle += g.speed * dt;
-      g.mesh.position.set(
-        Math.cos(g.angle) * g.radius,
-        g.height + Math.sin(elapsed * 2 + g.angle) * 0.6,
-        -50 + Math.sin(g.angle) * g.radius * 0.75
-      );
-      g.mesh.rotation.y = -g.angle;
+      g.pos.set(Math.cos(g.angle) * g.radius, g.height + Math.sin(elapsed * 2 + g.angle) * 0.6, -50 + Math.sin(g.angle) * g.radius * 0.75);
       const flap = Math.sin(elapsed * 8 + g.angle * 3) * 0.45;
-      g.wL.rotation.z = flap;
-      g.wR.rotation.z = -flap;
-    }
+      _s.setScalar(1);
+      _e.set(0, -g.angle, flap, 'YXZ');
+      _m.compose(g.pos, _q.setFromEuler(_e), _s);
+      animated.gullWings.setMatrixAt(i * 2, _m);
+      _e.set(0, -g.angle + Math.PI, flap, 'YXZ');
+      _m.compose(g.pos, _q.setFromEuler(_e), _s);
+      animated.gullWings.setMatrixAt(i * 2 + 1, _m);
+    });
+    animated.gullWings.instanceMatrix.needsUpdate = true;
 
     // Ambient Traffic
     for (const t of animated.traffic) {
@@ -641,5 +875,5 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData) {
     });
   };
 
-  return { isBlocked, updateWorld, animated };
+  return { isBlocked, heightAt, updateWorld, animated, sky, ocean, setLighting, instanced, occluders, landmarks: districts.landmarks, colliderCount: colliders.length };
 }
