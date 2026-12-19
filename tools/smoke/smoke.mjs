@@ -35,7 +35,7 @@ fs.mkdirSync(path.join(work, 'node_modules'), { recursive: true });
 fs.symlinkSync(path.join(here, 'node_modules/three'), path.join(work, 'node_modules/three'));
 
 const html = fs.readFileSync(path.join(work, 'index.html'), 'utf8');
-const dom = new JSDOM(html, { url: 'http://localhost/?debug=1', pretendToBeVisual: true, runScripts: 'outside-only' });
+const dom = new JSDOM(html, { url: 'http://localhost/?debug=1' + (process.env.URLQ || ''), pretendToBeVisual: true, runScripts: 'outside-only' });
 const { window } = dom;
 const errors = [];
 const g = globalThis;

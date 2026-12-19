@@ -66,7 +66,7 @@ button:active { transform: translateY(1px); }
 }
 
 kbd {
-  font: 800 9px 'DM Sans', sans-serif;
+  font: 800 11px 'DM Sans', sans-serif;
   padding: 2px 6px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.18);
@@ -77,7 +77,7 @@ kbd {
 }
 
 .eyebrow {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 1.7px;
   font-weight: 800;
   color: var(--yellow);
@@ -131,7 +131,7 @@ kbd {
 .fx-banner.teal { border-color: rgba(79, 209, 190, 0.7); }
 .fx-badge { font: 900 12px 'Barlow Condensed', sans-serif; letter-spacing: 1.8px; color: var(--yellow); }
 .fx-banner.teal .fx-badge { color: var(--teal); }
-.fx-sub { font-size: 10px; color: #d5e4e2; }
+.fx-sub { font-size: 11px; color: #d5e4e2; }
 
 /* Title Screen Overlay */
 .title-overlay {
@@ -197,7 +197,7 @@ kbd {
   margin-bottom: 22px;
 }
 
-.ep-tag { font-size: 9px; font-weight: 900; letter-spacing: 1.8px; color: var(--yellow); }
+.ep-tag { font-size: 11px; font-weight: 900; letter-spacing: 1.8px; color: var(--yellow); }
 .ep-name { font: 800 22px 'Barlow Condensed', sans-serif; letter-spacing: 0.5px; margin: 2px 0 4px; }
 .ep-desc { font-size: 12px; color: #c7d6d4; line-height: 1.45; }
 
@@ -238,7 +238,7 @@ kbd {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px 14px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -273,7 +273,7 @@ kbd {
 }
 
 .brand small {
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: 1.5px;
   font-weight: 800;
   color: #e4f1ef;
@@ -286,7 +286,7 @@ kbd {
   border: 1px solid rgba(255, 255, 255, 0.2);
   padding: 9px 15px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 1.2px;
   font-weight: 800;
   backdrop-filter: blur(8px);
@@ -325,7 +325,7 @@ kbd {
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 9px;
   padding: 8px 11px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.9px;
 }
@@ -357,7 +357,7 @@ kbd {
 }
 
 .district-tag {
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 1px;
   color: var(--teal);
@@ -445,7 +445,7 @@ h2 {
   background: rgba(19, 37, 49, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 7px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.7px;
   color: var(--cream);
@@ -489,7 +489,7 @@ h2 {
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: #fff;
   border-radius: 8px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -574,7 +574,7 @@ h2 {
 .vision-eye { font-size: 25px; line-height: 1; }
 .vision-button b { display: block; font: 900 15px 'Barlow Condensed', sans-serif; letter-spacing: 0.6px; }
 .vision-button small { display: block; font-size: 8.5px; font-weight: 800; letter-spacing: 0.7px; margin-top: 2px; }
-.vision-ready { font-size: 8px; font-weight: 900; margin-left: auto; border: 1px solid rgba(19, 37, 49, 0.35); padding: 4px 6px; border-radius: 5px; }
+.vision-ready { font-size: 11px; font-weight: 900; margin-left: auto; border: 1px solid rgba(19, 37, 49, 0.35); padding: 4px 6px; border-radius: 5px; }
 
 .control-note {
   font-size: 8.5px;
@@ -616,7 +616,7 @@ h2 {
 
 .vision-header span:first-child { color: var(--yellow); }
 .vision-content { position: relative; max-width: 640px; margin: auto; text-align: center; }
-.vision-label { font-size: 10px; letter-spacing: 2.2px; color: var(--teal); font-weight: 800; }
+.vision-label { font-size: 11px; letter-spacing: 2.2px; color: var(--teal); font-weight: 800; }
 .vision-content h1 { font: 900 clamp(34px, 5.5vw, 60px)/0.98 'Barlow Condensed', sans-serif; text-transform: uppercase; margin: 12px 0; }
 .vision-content p { color: #c8d6d1; font-size: 13.5px; line-height: 1.6; }
 
@@ -729,7 +729,7 @@ h2 {
   margin: 0 0 10px;
 }
 
-.board-column h3 small { color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 10px; font-weight: 500; letter-spacing: 0; }
+.board-column h3 small { color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 500; letter-spacing: 0; }
 
 .board-clues-grid {
   display: grid;
@@ -846,7 +846,7 @@ h2 {
   margin-bottom: 12px;
 }
 
-.reveal-step { font-size: 10px; font-weight: 800; color: var(--teal); letter-spacing: 1.2px; }
+.reveal-step { font-size: 11px; font-weight: 800; color: var(--teal); letter-spacing: 1.2px; }
 
 .reveal-stage-card {
   background: rgba(255, 255, 255, 0.06);
@@ -983,8 +983,8 @@ h2 {
 }
 
 .dialogue-speaker { font: 900 16px 'Barlow Condensed', sans-serif; letter-spacing: 1.4px; color: var(--yellow); line-height: 1; }
-.dialogue-role { font-size: 10px; color: var(--muted); margin-top: 2px; }
-.dialogue-page { margin-left: auto; font-size: 10px; color: var(--muted); font-weight: 700; }
+.dialogue-role { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.dialogue-page { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 700; }
 
 .dialogue p { font-size: 13px; line-height: 1.58; margin: 6px 0 12px; color: #f2f6f5; }
 
@@ -1013,12 +1013,12 @@ h2 {
   align-items: center;
 }
 
-.dialogue-tip { font-size: 10px; color: var(--muted); }
+.dialogue-tip { font-size: 11px; color: var(--muted); }
 
 .dialogue button#dialogueContinue {
   background: var(--yellow);
   color: var(--ink);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   padding: 8px 13px;
   border-radius: 7px;
@@ -1076,7 +1076,7 @@ h2 {
   border: 1px solid rgba(239, 118, 94, 0.55);
   border-radius: 7px;
   padding: 7px 11px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -1588,3 +1588,133 @@ body.in-reveal #revealOverlay { background: linear-gradient(180deg, rgba(0, 0, 0
 .rank-bar i { display: block; height: 100%; background: linear-gradient(90deg, #4fd1be, #f4c84a); }
 .rank-row b { color: var(--yellow); text-align: right; }
 body.in-reveal .reveal-modal { max-height: 58vh; overflow-y: auto; margin-bottom: calc(7vh + var(--safe-b)); }
+
+/* ===== Phase 5: doors and interiors ===== */
+.door-fade {
+  position: fixed;
+  inset: 0;
+  background: #0b0f12;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  z-index: 60;
+}
+.door-fade.on { opacity: 1; pointer-events: auto; }
+body.reduce-motion .door-fade { transition-duration: 0.1s; }
+.choice-cancel {
+  margin-top: 12px;
+  min-height: 44px;
+  width: 100%;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: inherit;
+  border-radius: 10px;
+  font: 700 15px/1 'DM Sans', sans-serif;
+  letter-spacing: 0.6px;
+}
+
+/* ===== Phase 6: filing cabinet (episode select) ===== */
+.case-cabinet {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: linear-gradient(#5d6b73, #46535b);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.case-cabinet.loading { opacity: 0.6; pointer-events: none; }
+.case-drawer {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  min-height: 44px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: linear-gradient(#e9e3d3, #d6cfbd);
+  color: #1c2a33;
+  cursor: pointer;
+  font: inherit;
+}
+.case-drawer::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 44px;
+  height: 6px;
+  margin-left: -22px;
+  border-radius: 3px;
+  background: #8b939a;
+}
+.case-drawer.current { outline: 3px solid var(--yellow); outline-offset: 1px; }
+.case-drawer:focus-visible { outline: 3px solid #4fd1be; outline-offset: 2px; }
+.drawer-tag { font-size: 11px; font-weight: 900; letter-spacing: 1.6px; color: #7a5a12; margin-top: 4px; }
+.drawer-title { font: 800 19px/1.1 'Barlow Condensed', sans-serif; }
+.drawer-desc { font-size: 12px; line-height: 1.35; color: #3a4a54; }
+.drawer-status { font-size: 11px; font-weight: 700; color: #2c527a; }
+.case-drawer.solved .drawer-status { color: #2f7a4a; }
+.cabinet-note { font-size: 12px; color: #c7d6d4; margin: 0 0 10px; }
+/* The title card now holds the cabinet: let it scroll on short (landscape phone) screens */
+.title-overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.title-card { max-height: none; margin: auto; }
+@media (max-height: 560px) {
+  .title-card { padding: 18px 20px; }
+  .title-tagline { display: none; }
+  .case-drawer .drawer-desc { display: none; }
+}
+
+/* Challenge timer and banter */
+.challenge-hud {
+  position: absolute;
+  top: calc(70px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: rgba(13, 27, 37, 0.82);
+  border: 1px solid rgba(79, 209, 190, 0.5);
+  color: #f6f1e7;
+  pointer-events: none;
+}
+.ch-name { font-size: 11px; font-weight: 900; letter-spacing: 1.4px; color: #4fd1be; }
+.ch-time { font: 800 26px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.ch-step { font-size: 11px; font-weight: 700; color: #c7d6d4; }
+.banter {
+  position: absolute;
+  left: 50%;
+  bottom: calc(150px + var(--safe-b));
+  transform: translateX(-50%);
+  z-index: 12;
+  max-width: min(520px, 88vw);
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(13, 27, 37, 0.82);
+  color: #f6f1e7;
+  font-size: 15px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.banter b { color: #f4c84a; letter-spacing: 0.6px; }
+.times-list { display: grid; gap: 6px; text-align: left; margin: 6px 0 10px; max-height: 52vh; overflow-y: auto; }
+.times-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); font-size: 14px; }
+.times-row .t { font-variant-numeric: tabular-nums; color: #f4c84a; white-space: nowrap; }
+#timesOverlay { z-index: 25; }
+
+/* ===== Phase 8: readability pass (baseline V6: body text >= 16 px, captions >= 11 px) ===== */
+.dialogue p { font-size: 16px; line-height: 1.5; }
+.reveal-prompt { font-size: 16px; }
+.reveal-choice-btn { font-size: 15px; }
+.ix-reply { font-size: 16px; }
+.drawer-desc { font-size: 13px; }
+@media (max-height: 500px) {
+  .dialogue p { font-size: 15px; margin: 4px 0 8px; }
+  .ix-statement { font-size: 16px; }
+  .ix-reply { font-size: 15px; }
+}
