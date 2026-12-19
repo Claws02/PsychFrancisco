@@ -23,6 +23,8 @@ import { createBanter } from './banter.js';
 import { createVehicle } from './vehicle.js';
 import { createRadio } from './radio.js';
 import { createCityLife } from './citylife.js';
+import { createMusic } from './music.js';
+import { createAmbience } from './ambience.js';
 
 // The case file to load: chosen in the title screen's filing cabinet (or ?ep=ep2), Episode 01 by default
 const EPISODE_ID = selectedEpisodeId();
@@ -224,6 +226,20 @@ const banter = createBanter({ settings });
 const vehicle = createVehicle({ scene, car, quality: settings.quality, settings, groundAt: world.heightAt, isBlocked: (x, z, r) => world.isBlocked(x, z, r) });
 const radio = createRadio(audio);
 const city = createCityLife({ scene, quality: settings.quality, settings, groundAt: world.heightAt });
+// Adaptive score + ambience; the score starts once audio is unlocked by the first tap or key
+const music = createMusic(audio);
+const ambience = createAmbience(audio);
+audio.onReady = () => music.start();
+if (audio.ctx) music.start();
+// Which mood the score should be in right now
+function musicMood() {
+  if (!state.started) return 'title';
+  if (state.cinematic || !document.getElementById('revealOverlay').classList.contains('hidden')) return 'reveal';
+  if (interrogation.isOpen) return 'interrogation';
+  if (state.visionActive || state.snifferActive || ['boardOverlay', 'visionOverlay'].some((id) => !document.getElementById(id).classList.contains('hidden'))) return 'focus';
+  if (state.driving) return 'cruise';
+  return 'explore';
+}
 // clue props are tappable in Vision too (a quick photo of something you already found)
 CLUES.forEach((c) => {
   const entry = world.animated.clueProps.get(c.id);
@@ -1662,7 +1678,7 @@ function updateMovement(dt) {
 
     const mph = Math.round(Math.abs(state.carSpeed) * 2.4);
     document.getElementById('carSpeedLabel').textContent = mph > 0 ? `${mph} MPH` : 'IDLE';
-    audio.updateEngine(true, state.carSpeed / maxSpeed);
+    audio.updateEngine(true, state.carSpeed / maxSpeed, fwd);
   } else {
     audio.updateEngine(false, 0);
     document.getElementById('carSpeedLabel').textContent = 'PARKED';
@@ -1697,7 +1713,7 @@ function updateMovement(dt) {
       state.stepTimer -= dt;
       if (state.stepTimer <= 0) {
         const room = roomOf(state.inside);
-        const surf = room ? room.surface : actor.position.y > 0.1 && actor.position.z < -33 ? 'wood' : actor.position.z < -28 ? 'sand' : 'concrete';
+        const surf = room ? room.surface : actor.position.y > 0.1 && actor.position.z < -33 ? 'wood' : actor.position.y > 0.1 ? 'grass' : actor.position.z < -28 ? 'sand' : 'concrete';
         audio.playStep(surf);
         state.stepTimer = input.held('sprint') ? 0.26 : 0.36;
       }
@@ -1880,6 +1896,9 @@ function animate() {
   if (playingNow || !challenges.active) {
     challenges.update(dt, { pos: state.driving ? car.position : getActiveActor().position, driving: state.driving, inside: state.inside, elapsed });
   }
+  music.setMood(musicMood());
+  music.setNight(atmosphere.env.night);
+  ambience.update(dt, { pos: getActiveActor().position, inside: state.inside, night: atmosphere.env.night, playing: state.started });
   banter.update(dt, {
     playing: playingNow,
     district: document.getElementById('districtTag').textContent,
@@ -1945,7 +1964,7 @@ watchContextLoss(canvas, {
 
 // Test hooks for headless screenshots (tools/render) and debugging. Only with ?debug=1.
 if (/[?&]debug=1/.test(location.search)) {
-  window.__psychDebug = { EP, CAST, META, EPISODE_ID, challenges, banter, vehicle, radio, city, renderer, scene, vision, sniffer, notebook, toScreen, interrogation, corkboard, NPCS, renderBoard, computeRank, interiors, moveInside, moveOutside, startDoor, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
+  window.__psychDebug = { EP, CAST, META, EPISODE_ID, challenges, banter, vehicle, radio, city, music, ambience, audio, musicMood, renderer, scene, vision, sniffer, notebook, toScreen, interrogation, corkboard, NPCS, renderBoard, computeRank, interiors, moveInside, moveOutside, startDoor, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
 }
 
 updateHUD();

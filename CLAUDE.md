@@ -43,7 +43,9 @@ Fan-made 3D detective game. Three.js r160 from a pinned CDN, vanilla ES modules,
 | `js/radio.js` | Three procedural radio stations (surf rock, synth, jazz) scheduled on the audio clock |
 | `js/citylife.js` | Pedestrians that sidestep you and the car, promenade joggers, patrol cruisers with lightbars |
 | `js/banter.js` | Short partner lines by district, room, speed, night and idling; `{cast}` tokens |
-| `js/audio.js` | Procedural Web Audio (music bus + SFX bus) |
+| `js/audio.js` | Web Audio buses (music, SFX), sound effects, surface footsteps (wood, sand, grass, concrete), 4-gear engine |
+| `js/music.js` | Adaptive score: 7 stems crossfaded by mood (title, explore, cruise, focus, interrogation, reveal), darker at night, steps aside for the radio |
+| `js/ambience.js` | Surf by distance to the water, gulls by day, crickets at night, room tone indoors |
 | `js/minimap.js` | Corner radar and full map |
 | `tools/smoke/` | Dev-only headless test (jsdom + stubbed WebGL). Not shipped, not loaded by the game |
 | `tools/render/` | Dev-only real renders: headless-gl (Mesa, WebGL1) + jsdom, writes PNGs to `qa/shots/` (git-ignored). Linux + `xvfb-run` |
