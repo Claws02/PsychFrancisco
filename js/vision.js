@@ -332,7 +332,7 @@ export function createVision({ scene, camera, renderer, postfx, audio, settings,
     }
     echoes.forEach((e) => {
       const s = sampleKeys(e.keys, st.t);
-      e.mesh.position.set(s.x, s.z < -33.5 && Math.abs(s.x) < 8.5 ? 0.22 : 0, s.z);
+      e.mesh.position.set(s.x, data.groundAt ? data.groundAt(s.x, s.z) : 0, s.z);
       if (s.moving) e.mesh.rotation.y = s.heading;
       e.mesh.userData.rig.position.y = 0;
       animateCharacter(e.mesh, dt, s.moving ? 4.2 : 0, elapsed);

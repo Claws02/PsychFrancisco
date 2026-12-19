@@ -40,7 +40,7 @@ fs.mkdirSync(path.join(work, 'node_modules'), { recursive: true });
 fs.symlinkSync(path.join(here, 'node_modules/three'), path.join(work, 'node_modules/three'));
 
 const html = fs.readFileSync(path.join(work, 'index.html'), 'utf8');
-const dom = new JSDOM(html, { url: 'http://localhost/?debug=1', pretendToBeVisual: true });
+const dom = new JSDOM(html, { url: 'http://localhost/?debug=1' + (process.env.URLQ || ''), pretendToBeVisual: true });
 const { window } = dom;
 const g = globalThis;
 for (const k of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLCanvasElement', 'Element', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'CustomEvent', 'getComputedStyle', 'DOMParser', 'Image', 'HTMLImageElement', 'localStorage', 'location', 'HTMLInputElement']) {

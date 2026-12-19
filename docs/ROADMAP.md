@@ -10,8 +10,8 @@ Status key: ✅ merged-ready (PR open) · ⏳ next · ○ planned
 | 3 | Shawn's Vision (freeze-frame zoom, desaturate, holographic memory echoes, 2:10–2:25 PM timeline scrubber, raycast micro-clues, Polaroid snapshots) and Gus's Sniffer (3D ribbon scent trails by scent type, Gus-only deductions) | 3 | ✅ PR #3 |
 | 4 | Drag-and-drop corkboard with live Polaroids and SVG red string; interrogation two-shot (Question / Press / Present evidence, nervous tells, Gus lines); theatrical reveal with camera cuts and S+ to C rank | 4 | ✅ PR #4 |
 | 5 | Districts: Stearns Wharf, Marina + slips, West Beach + lifeguard tower, Harbor Breeze Cafe, State Street, Lighthouse overlook hill, Psych Agency, S.B.P.D. Interiors by door fade: Psych office, S.B.P.D. bullpen + interrogation room, cafe | 2 | ✅ PR #5 |
-| 6 | Episodes 02 and 03, filing-cabinet episode select with per-episode saves, 15 golden pineapples + shelf, Blueberry checkpoint runs and smoothie deliveries with local best times, context banter; dialogue moved to `{cast}` templates | 5 | ⏳ |
-| 7 | Blueberry: suspension tilt, skid marks, drift smoke, reverse/brake/headlights, 3-station procedural radio (Q). City AI: pedestrians that sidestep, joggers, gulls, sailboats, patrol cruisers with lightbars | 6 | ○ |
+| 6 | Episodes 02 and 03, filing-cabinet episode select with per-episode saves, 15 golden pineapples + shelf, Blueberry checkpoint runs and smoothie deliveries with local best times, context banter; dialogue moved to `{cast}` templates | 5 | ✅ PR #6 |
+| 7 | Blueberry: suspension tilt, skid marks, drift smoke, reverse/brake/headlights, 3-station procedural radio (Q). City AI: pedestrians that sidestep, joggers, gulls, sailboats, patrol cruisers with lightbars | 6 | ⏳ |
 | 8 | Adaptive music stems (explore / cruise / focus / interrogation / reveal), surface footsteps, surf, gulls, engine revs, shutter; final baseline audit; release zip | 7, 8 | ○ |
 
 ## Decisions
@@ -89,3 +89,21 @@ Done:
 Next (phase 6): episodes 02 and 03, the filing-cabinet episode select, 15 pineapples across episodes for the shelf, Blueberry challenges and smoothie deliveries from the cafe, banter.
 
 Follow-ups noticed: draw calls outdoors rose about 25% with the new districts (many one-off props); worth instancing more of them in phase 8. Suspects stand during interrogations (no sitting pose yet).
+
+### Phase 6: Episodes, pineapple shelf, Blueberry challenges, banter (Dec 19, 2026)
+Done:
+- Case files: `js/caseData.js` became `js/episodes/ep1.js`, joined by two new original cases:
+  - **02 Murder at the Santa Barbara Surf Classic**: the head judge collapses at the West Beach tower after a sponsor smoothie. Suspects Brooke Danvers (sponsor), Kai Makoa (champion), Rex Tolliver (surf shop). Starts at 8 AM.
+  - **03 The Ghost of Stearns Lighthouse**: a green “ghost” on the overlook and a museum lens that turns out to be a replica. Suspects Mortimer Quill (curator), Delia Fenn (ghost tours), Hank Okafor (groundskeeper). Starts at night.
+  - Each has 6 clues, 6 micro-clues, 3 deductions + 3 bonus theories, 4 scent trails, an 8-moment timeline with holographic echoes, 3 interrogations and a 3-step reveal.
+- Filing cabinet on the title screen: three drawers with each case’s status (new, clues found, solved with rank). Picking another case remembers it and reloads into that case file (`?ep=ep2` also works). Each case saves separately, including its time of day and rank.
+- Pineapples: 5 per case, 15 total. Finds are kept across cases and fill the Psych office shelf.
+- Officer and suspect lines, intros, Chief Vick’s brief and the victory text come from each episode file with `{cast}` tokens.
+- `js/challenges.js`: three checkpoint time trials started by driving through a gold ring, and smoothie deliveries from the cafe counter (six drop-offs, timed by distance). Top 5 times per challenge on this device; Best Times in the pause menu.
+- `js/banter.js`: short partner lines when you reach a district or room for the first time, drive fast, it gets dark, or you stand still.
+- Episode-aware props: cup, lantern and clipboard clue models; clue props, pineapples, echoes and scent ribbons follow the ground (hill, docks).
+- Smoke tests: `scenarios/episodes.mjs` runs for episodes 02 and 03 (27 checks each: case file loads, cabinet, start point, suspects, interrogation, shelf keeps other cases’ pineapples, delivery, time trial), and `scenarios/episode-data.mjs` checks every id each case references (also run for episode 01).
+
+Next (phase 7): Blueberry driving feel (suspension, skids, drift smoke, lights, horn, radio) and city life.
+
+Follow-ups noticed: switching cases reloads the page (simple and reliable, about a second); episode 03’s “ghost” is only described, not shown as a sheet on the railing.

@@ -106,6 +106,9 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     gullWings: null
   };
 
+  // Ground height for placing episode props (wharf/dock planks and the lighthouse hill)
+  const groundAt = (x, z) => (z < -33.5 && Math.abs(x) < 8.5) || (z < -38.4 && onDock(x, z)) ? 0.22 : hillHeight(x, z);
+
   const addBox = (parent, x, y, z, w, h, d, material, collide = false) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     m.position.set(x, y, z);
@@ -655,7 +658,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
   // ============================================
   cluesData.forEach((clue) => {
     const g = new THREE.Group();
-    g.position.set(clue.x, clue.z < -33 && Math.abs(clue.x) < 9 ? 0.25 : 0.08, clue.z);
+    g.position.set(clue.x, groundAt(clue.x, clue.z) + 0.05, clue.z);
     scene.add(g);
 
     // Physical clue prop
@@ -672,6 +675,17 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
       prop = addBox(g, 0, 0.12, 0, 0.48, 0.05, 0.62, mat('#fffdf5', 0.9));
     } else if (clue.propType === 'keycard') {
       prop = addBox(g, 0, 0.12, 0, 0.44, 0.06, 0.3, mat('#4fd1be', 0.3, 0.4));
+    } else if (clue.propType === 'cup') {
+      // a tipped-over smoothie cup with a straw
+      prop = addCyl(g, 0, 0.14, 0, 0.12, 0.09, 0.32, mat('#8fe388', 0.5), 10);
+      prop.rotation.z = Math.PI / 2;
+      addCyl(g, -0.22, 0.17, 0, 0.015, 0.015, 0.22, mat('#f4f2ec'), 5).rotation.z = Math.PI / 2;
+    } else if (clue.propType === 'lantern') {
+      prop = addCyl(g, 0, 0.2, 0, 0.14, 0.16, 0.32, mats.dark, 8);
+      addCyl(g, 0, 0.42, 0, 0.12, 0.12, 0.14, new THREE.MeshStandardMaterial({ color: '#7cff8a', emissive: '#7cff8a', emissiveIntensity: 1.2, transparent: true, opacity: 0.85 }), 8);
+    } else if (clue.propType === 'clipboard') {
+      prop = addBox(g, 0, 0.1, 0, 0.36, 0.03, 0.5, mat('#8a6240', 0.8));
+      addBox(g, 0, 0.12, 0.02, 0.3, 0.01, 0.4, mat('#fffdf5', 0.9));
     } else {
       prop = addBox(g, 0, 0.18, 0, 0.46, 0.08, 0.62, mat('#8a6240', 0.8));
     }
@@ -718,7 +732,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
   // ============================================
   pineapplesData.forEach((p) => {
     const g = new THREE.Group();
-    const baseY = p.z < -33 && Math.abs(p.x) < 9 ? 0.55 : 0.45;
+    const baseY = groundAt(p.x, p.z) + 0.45;
     g.position.set(p.x, baseY, p.z);
     scene.add(g);
 
@@ -769,11 +783,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
   };
 
   // Ground height under a point: wharf and marina deck planks, the lighthouse hill, else 0
-  const heightAt = (x, z) => {
-    if (z < -33.5 && Math.abs(x) < 8.5) return 0.22;
-    if (z < -38.4 && onDock(x, z)) return 0.22;
-    return hillHeight(x, z);
-  };
+  const heightAt = groundAt;
 
   // Scratch objects for per-frame instance updates
   const _m = new THREE.Matrix4();

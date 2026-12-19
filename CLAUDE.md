@@ -37,7 +37,9 @@ Fan-made 3D detective game. Three.js r160 from a pinned CDN, vanilla ES modules,
 | `js/corkboard.js` | Drag-and-drop corkboard (B): pan/zoom, Polaroid cards, SVG red string, theory cards, layout save |
 | `js/interrogation.js` | Interrogation two-shot: Question / Press / Present Evidence, nervous tells, strikes, Gus cut-in |
 | `js/characters.js` | Procedural characters and the Blueberry |
-| `js/caseData.js` | Episode 1 clues, deductions, pineapples, suspects, reveal steps, plus Vision/Sniffer data (timeline, echoes, micro-clues, scent trails), bonus deductions, interrogation statements, reveal staging |
+| `js/episodes/` | Case files: `index.js` (registry, which case is selected), `ep1.js` Wharf of Wall Street, `ep2.js` Surf Classic, `ep3.js` Lighthouse Ghost. Each exports the same data contract (META, NPCS, CLUES, DEDUCTIONS, PINEAPPLES, timeline, echoes, micro-clues, scents, interrogations, reveal). main.js loads the chosen one with `await import()` |
+| `js/challenges.js` | Blueberry time trials (drive through a gold ring) and smoothie deliveries (cafe counter); local best times |
+| `js/banter.js` | Short partner lines by district, room, speed, night and idling; `{cast}` tokens |
 | `js/audio.js` | Procedural Web Audio (music bus + SFX bus) |
 | `js/minimap.js` | Corner radar and full map |
 | `tools/smoke/` | Dev-only headless test (jsdom + stubbed WebGL). Not shipped, not loaded by the game |
@@ -56,3 +58,8 @@ python3 -m http.server 8000   # then open http://localhost:8000 (phone: same Wi-
 The smoke test proves modules load and the loop/menus/input/saves behave.
 For pixels: `cd tools/render && npm install && npm run shots` (set `PLAN` / `SETTINGS` env, see `shot.mjs`). It renders the real scene and shaders through WebGL1 in Mesa, so it catches GLSL errors and shows lighting and layout. It does not draw the HTML HUD, and phones run WebGL2, so a final look on an iPhone still matters.
 `?debug=1` exposes `window.__psychDebug` (state, camera, atmosphere, renderer) for these tools.
+
+## Adding an episode
+1. Copy `js/episodes/ep3.js` to `epN.js` and change every export (keep ids unique across episodes, pineapple ids too).
+2. Add new characters to `js/cast.js` and a row to `EPISODES` in `js/episodes/index.js`.
+3. Run `tools/smoke` with `URLQ='&ep=epN' SCENARIO=scenarios/episodes.mjs` — `episode-data.mjs` checks every id the case references.

@@ -1,5 +1,5 @@
 // Single source of truth for character names, roles and portrait letters.
-// UI labels and NPC definitions read from here. Episode dialogue moves to {token} templates in the episodes phase,
+// UI labels and NPC definitions read from here. Episode dialogue uses {token} templates resolved by castText(),
 // so a full rename (for example an original detective duo) becomes a one-file change.
 
 export const CAST = {
@@ -10,7 +10,15 @@ export const CAST = {
   juliet: { name: "DET. JULIET O'HARA", short: 'JULIET', role: 'Junior Detective · S.B.P.D.', avatar: 'J' },
   marina: { name: 'MARINA VANCE', short: 'MARINA', role: 'Gallery Assistant · Witness', avatar: 'M' },
   sal: { name: 'CAPTAIN SAL', short: 'SAL', role: 'Stearns Wharf Fisherman', avatar: 'C' },
-  victor: { name: 'VICTOR STERLING', short: 'VICTOR', role: 'Hedge Fund Magnate · Suspect', avatar: 'S' }
+  victor: { name: 'VICTOR STERLING', short: 'VICTOR', role: 'Hedge Fund Magnate · Suspect', avatar: 'S' },
+  // Episode 02 (original characters)
+  brooke: { name: 'BROOKE DANVERS', short: 'BROOKE', role: 'Riptide Energy · Contest Sponsor', avatar: 'B' },
+  kai: { name: 'KAI MAKOA', short: 'KAI', role: 'Pro Surfer · Defending Champion', avatar: 'K' },
+  rex: { name: 'REX TOLLIVER', short: 'REX', role: 'Owner · State St Surf Co.', avatar: 'R' },
+  // Episode 03 (original characters)
+  quill: { name: 'MORTIMER QUILL', short: 'QUILL', role: 'Curator · Lighthouse Museum', avatar: 'Q' },
+  delia: { name: 'DELIA FENN', short: 'DELIA', role: 'Owner · Spectral Strolls Ghost Tours', avatar: 'D' },
+  hank: { name: 'HANK OKAFOR', short: 'HANK', role: 'Night Groundskeeper', avatar: 'H' }
 };
 
 export const GAME = {
