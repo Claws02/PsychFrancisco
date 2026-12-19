@@ -14,7 +14,8 @@ A full-featured, stylized 3D open-world browser detective game inspired by *Psyc
 - **Districts and interiors**: Stearns Wharf, the Marina with walkable docks and moored boats, West Beach with a lifeguard tower, State Street shops, a Lighthouse overlook hill with a sweeping beam at night, the S.B.P.D. plaza. Walk up to a door and press `E` to step inside the **Psych office** (case board wall, pineapple shelf), the **S.B.P.D. bullpen** (Chief Vick's office, interrogation room) or the **Harbor Breeze Cafe**.
 - **Three cases in a filing cabinet** (title screen): *01 The Wharf of Wall Street*, *02 Murder at the Santa Barbara Surf Classic* (morning, West Beach and the Marina), *03 The Ghost of Stearns Lighthouse* (night, the lighthouse hill). Each case saves separately; 5 golden pineapples per case fill the 15-spot shelf in the Psych office.
 - **Blueberry challenges**: drive through a gold ring for a checkpoint time trial (Cabrillo Cruise, Lighthouse Dash, Marina Sprint), or take a smoothie delivery from the Harbor Breeze counter before it melts. Best times live in the pause menu.
-- **Drivable Blueberry (2002 Toyota Echo)**: Arcade driving physics, steering/spinning wheels, brake lights, automatic dusk headlights, handbrake drift (`SPACE`), and horn (`H`).
+- **Drivable Blueberry (2002 Toyota Echo)**: grip-based handling that slides when you pull the handbrake (`SPACE`), spring suspension that dips and leans, skid marks and drift smoke, brake and reverse lights, automatic dusk headlights, horn (`H`) and a three-station procedural radio (`Q`).
+- **A living town**: pedestrians who step out of your way, joggers on the promenade, S.B.P.D. patrol cruisers with lightbars that brake for you, gulls, sailboats and traffic.
 - **Complete Playable Episode — *The Wharf of Wall Street***:
   - 6 physical 3D clues across Stearns Wharf, Harbor Breeze Cafe, and S.B.P.D.
   - Drag-and-drop **Evidence Corkboard (`B`)**: Polaroids of every clue, micro-clue, scent trail and timeline moment; drag one onto another (or tap two) to tie red string. 3 core deductions plus 3 bonus theories.
@@ -59,9 +60,9 @@ A headless check (jsdom + stubbed WebGL) that loads every module, starts a case,
 | `R` | Case Notebook: Polaroids, reconstructed timeline, Gus's notes |
 | `M` | Expand City GPS Map |
 | `T` | Skip ahead to the next time of day (Morning / Golden Afternoon / Sunset / Coastal Night). The clock also moves on its own: a full day takes 24 minutes |
-| `H` / `SPACE` | Honk Blueberry horn / Handbrake drift (while driving) |
+| `H` / `SPACE` / `Q` | Horn / handbrake drift / next radio station (while driving) |
 | `P` / `ESC` | Pause menu (Esc closes an open overlay first) |
-| Gamepad | Left stick move · right stick camera · A interact · X ability · Y switch · RB board · LB memory · RT/LT gas/brake · B handbrake · Start pause |
+| Gamepad | Left stick move · right stick camera · A interact · X ability · Y switch · RB board · LB memory · RT/LT gas/brake · B handbrake · D-pad up horn · D-pad left radio · Start pause |
 | Touch | Left-thumb joystick · drag the scene to look · E interact · ◉ ability · ⇄ switch · 📋 board · 📸 memory (horn and handbrake appear while driving) |
 
 ## ⚙️ Settings

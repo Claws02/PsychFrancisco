@@ -175,6 +175,13 @@ export class AudioEngine {
     setTimeout(() => this.playTone(420, 0.18, 'sawtooth', 0.025, 260), 40);
   }
 
+  // Short tyre squeal when a skid starts
+  playSkid() {
+    if (!this.enabled || !this.ctx) return;
+    this.playTone(1450, 0.32, 'sawtooth', 0.012, 980, this.sfxBus);
+    this.playTone(1180, 0.28, 'triangle', 0.01, 900, this.sfxBus);
+  }
+
   playHorn() {
     if (!this.enabled || !this.ctx) return;
     // Cheerful compact hatchback dual-tone horn (Blueberry!)
@@ -228,7 +235,7 @@ export class AudioEngine {
     const bassLine = [130.81, 0, 164.81, 0, 196.0, 0, 164.81, 146.83, 110.0, 0, 130.81, 0, 146.83, 0, 196.0, 0];
     const chordTop = [329.63, 0, 0, 392.0, 0, 0, 329.63, 0, 293.66, 0, 0, 349.23, 0, 0, 392.0, 0];
     this.musicTimer = setInterval(() => {
-      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running' || this.radioOn) return;
       const idx = this.stepIndex % bassLine.length;
       const b = bassLine[idx];
       const c = chordTop[idx];

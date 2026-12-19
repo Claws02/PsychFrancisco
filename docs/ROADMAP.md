@@ -11,8 +11,8 @@ Status key: ✅ merged-ready (PR open) · ⏳ next · ○ planned
 | 4 | Drag-and-drop corkboard with live Polaroids and SVG red string; interrogation two-shot (Question / Press / Present evidence, nervous tells, Gus lines); theatrical reveal with camera cuts and S+ to C rank | 4 | ✅ PR #4 |
 | 5 | Districts: Stearns Wharf, Marina + slips, West Beach + lifeguard tower, Harbor Breeze Cafe, State Street, Lighthouse overlook hill, Psych Agency, S.B.P.D. Interiors by door fade: Psych office, S.B.P.D. bullpen + interrogation room, cafe | 2 | ✅ PR #5 |
 | 6 | Episodes 02 and 03, filing-cabinet episode select with per-episode saves, 15 golden pineapples + shelf, Blueberry checkpoint runs and smoothie deliveries with local best times, context banter; dialogue moved to `{cast}` templates | 5 | ✅ PR #6 |
-| 7 | Blueberry: suspension tilt, skid marks, drift smoke, reverse/brake/headlights, 3-station procedural radio (Q). City AI: pedestrians that sidestep, joggers, gulls, sailboats, patrol cruisers with lightbars | 6 | ⏳ |
-| 8 | Adaptive music stems (explore / cruise / focus / interrogation / reveal), surface footsteps, surf, gulls, engine revs, shutter; final baseline audit; release zip | 7, 8 | ○ |
+| 7 | Blueberry: suspension tilt, skid marks, drift smoke, reverse/brake/headlights, 3-station procedural radio (Q). City AI: pedestrians that sidestep, joggers, gulls, sailboats, patrol cruisers with lightbars | 6 | ✅ PR #7 |
+| 8 | Adaptive music stems (explore / cruise / focus / interrogation / reveal), surface footsteps, surf, gulls, engine revs, shutter; final baseline audit; release zip | 7, 8 | ⏳ |
 
 ## Decisions
 - **Show names stay** (Caleb, Dec 19 2026). Personal fan game; not in the CLAWGames App Store build; original art/code only. Names live in `js/cast.js`; dialogue moves to `{token}` templates in phase 6.
@@ -107,3 +107,14 @@ Done:
 Next (phase 7): Blueberry driving feel (suspension, skids, drift smoke, lights, horn, radio) and city life.
 
 Follow-ups noticed: switching cases reloads the page (simple and reliable, about a second); episode 03’s “ghost” is only described, not shown as a sheet on the railing.
+
+### Phase 7: Blueberry handling, radio, city life (Dec 19, 2026)
+Done:
+- `js/vehicle.js`: the car now keeps a velocity and loses sideways grip on the handbrake, so it slides into a drift and straightens out when you let go; harder braking when you push against the direction of travel. Spring suspension pitches under acceleration and braking, rolls in corners and bounces lightly at speed (off with Reduce Motion). Skid marks (a recycled pool: 320/180/70 by quality), drift smoke from both rear wheels, tyre squeal, reverse lights; brake lights now follow real braking.
+- `js/radio.js`: Q (📻 on touch, D-pad left on a gamepad) cycles 88.5 Surf Rock, 96.7 Sunset Synth, 101.3 Harbor Jazz and off, all generated live and filtered like a car speaker. The background score steps aside while the radio plays; leaving the car turns it off.
+- `js/citylife.js`: 4–12 pedestrians (by quality) walking the sidewalks, the promenade and the beach who step around you and jump aside for the Blueberry; 1–2 joggers; 1–2 patrol cruisers lapping Cabrillo, State and the cross streets with alternating red/blue lightbars (1.3 flashes a second per colour, slower with Reduce Motion) that brake for you.
+- Smoke test `scenarios/driving.mjs` (11 checks: throttle, pitch, drift slide, skid marks, reverse, radio cycle and off, pedestrian sidestep, cruiser braking). Tests can pin a 60 Hz step (`state.fixedDt`, debug only).
+
+Next (phase 8): adaptive music, surface footsteps and ambience, final audit and the release zip.
+
+Follow-ups noticed: patrol cruisers drive through the straight-line traffic cars (they don't see each other); pedestrians walk through A-frame signs.

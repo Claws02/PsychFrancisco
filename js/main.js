@@ -20,6 +20,9 @@ import { createInterrogation } from './interrogation.js';
 import { createInteriors } from './interiors.js';
 import { createChallenges, DELIVERIES } from './challenges.js';
 import { createBanter } from './banter.js';
+import { createVehicle } from './vehicle.js';
+import { createRadio } from './radio.js';
+import { createCityLife } from './citylife.js';
 
 // The case file to load: chosen in the title screen's filing cabinet (or ?ep=ep2), Episode 01 by default
 const EPISODE_ID = selectedEpisodeId();
@@ -218,6 +221,9 @@ const challenges = createChallenges({
   }
 });
 const banter = createBanter({ settings });
+const vehicle = createVehicle({ scene, car, quality: settings.quality, settings, groundAt: world.heightAt, isBlocked: (x, z, r) => world.isBlocked(x, z, r) });
+const radio = createRadio(audio);
+const city = createCityLife({ scene, quality: settings.quality, settings, groundAt: world.heightAt });
 // clue props are tappable in Vision too (a quick photo of something you already found)
 CLUES.forEach((c) => {
   const entry = world.animated.clueProps.get(c.id);
@@ -1061,6 +1067,8 @@ function interact() {
     state.carSpeed = 0;
     audio.stopEngine();
     if (challenges.active && challenges.active.kind === 'run') challenges.cancel('Time trial cancelled: you left the Blueberry.');
+    if (radio.station) radio.off();
+    vehicle.reset();
     const exitPos = car.position.clone().add(new THREE.Vector3(2.4, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.rotation.y));
     const safeX = blocked(exitPos.x, exitPos.z) ? car.position.x : exitPos.x;
     const safeZ = blocked(exitPos.x, exitPos.z) ? car.position.z + 2.5 : exitPos.z;
@@ -1350,6 +1358,13 @@ input.on('memory', () => {
 });
 input.on('map', () => playable() && document.getElementById('mapOverlay').classList.toggle('hidden'));
 input.on('time', () => playable() && cycleTimeOfDay());
+input.on('radio', () => {
+  if (!playable()) return;
+  if (!state.driving) return showToast('The radio is in the Blueberry. Hop in first!');
+  audio.init();
+  const now = radio.cycle();
+  showToast(now ? `📻 ${now.freq} FM · ${now.name}` : '📻 Radio off');
+});
 input.on('horn', () => {
   if (playable() && state.driving) {
     audio.playHorn();
@@ -1629,52 +1644,21 @@ function updateMovement(dt) {
 
   if (state.driving) {
     const drifting = input.held('drift');
-    const accel = 22;
     const maxSpeed = 19;
-    if (Math.abs(fwd) > 0.05) {
-      state.carSpeed += fwd * accel * dt;
-    } else {
-      state.carSpeed *= Math.pow(drifting ? 0.14 : 0.28, dt * 3);
-    }
-    state.carSpeed = THREE.MathUtils.clamp(state.carSpeed, -8, maxSpeed);
-    if (Math.abs(state.carSpeed) < 0.08 && Math.abs(fwd) < 0.05) state.carSpeed = 0;
-
-    // Steering
-    const turnRate = (drifting ? 3.0 : 2.15) * (state.carSpeed >= 0 ? 1 : -1);
-    if (Math.abs(state.carSpeed) > 0.35 && Math.abs(right) > 0.05) {
-      car.rotation.y -= right * turnRate * dt;
-    }
+    const res = vehicle.update(dt, { throttle: fwd, steer: right, drift: drifting });
+    state.carSpeed = res.speed;
+    if (res.blocked) audio.playError();
     state.carSteer = THREE.MathUtils.lerp(state.carSteer, -right * 0.42, 0.2);
 
-    const dx = Math.sin(car.rotation.y) * state.carSpeed * dt;
-    const dz = Math.cos(car.rotation.y) * state.carSpeed * dt;
-    const nx = car.position.x + dx;
-    const nz = car.position.z + dz;
-
-    if (!world.isBlocked(nx, nz, 1.35)) {
-      car.position.x = nx;
-      car.position.z = nz;
-    } else {
-      state.carSpeed *= -0.35;
-      audio.playError();
-    }
-
-    // Pier elevation
+    // Ground height (wharf planks, docks, the hill)
     car.position.y = world.heightAt(car.position.x, car.position.z) + (car.position.z < -33.5 ? 0.02 : 0.04);
 
-    // Wheel spin, steer, chassis lean & brake lights
+    // Wheel spin, steer and brake lights (the body's pitch/roll/bounce come from vehicle.js)
     car.userData.wheels.forEach((w) => (w.rotation.x += state.carSpeed * dt * 2.1));
     car.userData.frontPivots.forEach((p) => (p.rotation.y = state.carSteer));
-    car.userData.chassis.rotation.z = THREE.MathUtils.lerp(
-      car.userData.chassis.rotation.z,
-      right * (state.carSpeed / maxSpeed) * 0.08,
-      0.15
-    );
-    car.userData.taillightMat.emissiveIntensity = fwd < -0.1 || drifting ? 1.8 : 0.25;
-
-    if (drifting && Math.abs(state.carSpeed) > 6 && Math.random() < 0.45) {
-      spawnBurst(car.position, '#dfd8c8', 1, 1.4);
-    }
+    car.userData.taillightMat.emissiveIntensity = res.braking || drifting || (fwd < -0.1 && state.carSpeed > 0.3) ? 1.8 : 0.25;
+    if (res.skidding && !state.skidSound) audio.playSkid && audio.playSkid();
+    state.skidSound = res.skidding;
 
     const mph = Math.round(Math.abs(state.carSpeed) * 2.4);
     document.getElementById('carSpeedLabel').textContent = mph > 0 ? `${mph} MPH` : 'IDLE';
@@ -1862,12 +1846,15 @@ function animate() {
     clock.getDelta();
     return; // frame stays frozen behind the pause menu; no CPU/GPU work while paused
   }
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const real = Math.min(clock.getDelta(), 0.05);
+  const dt = state.fixedDt || real; // tests can pin a 60 Hz step (debug only)
   dtCam = dt;
   elapsed += dt;
 
   updateDoor(dt);
   updateMovement(dt);
+  if (!state.driving) vehicle.updateSmoke(dt);
+  city.update(dt, { player: getActiveActor().position, car: car.position, carSpeed: state.driving ? state.carSpeed : 0, elapsed, inside: state.inside });
   world.updateWorld(dt, elapsed, state.visionActive, state.snifferActive);
   if (state.inside) roomOf(state.inside).update(dt, elapsed);
 
@@ -1958,7 +1945,7 @@ watchContextLoss(canvas, {
 
 // Test hooks for headless screenshots (tools/render) and debugging. Only with ?debug=1.
 if (/[?&]debug=1/.test(location.search)) {
-  window.__psychDebug = { EP, CAST, META, EPISODE_ID, challenges, banter, renderer, scene, vision, sniffer, notebook, toScreen, interrogation, corkboard, NPCS, renderBoard, computeRank, interiors, moveInside, moveOutside, startDoor, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
+  window.__psychDebug = { EP, CAST, META, EPISODE_ID, challenges, banter, vehicle, radio, city, renderer, scene, vision, sniffer, notebook, toScreen, interrogation, corkboard, NPCS, renderBoard, computeRank, interiors, moveInside, moveOutside, startDoor, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
 }
 
 updateHUD();

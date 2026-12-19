@@ -26,7 +26,7 @@ Last audit: 2026-12-19, `game_audit.py`: 0 FAIL / 1 WARN (V2 colour tokens, phas
 | C9 state x input table | pass | `playable()` gate + back-action ladder in main.js |
 | I1 touch + keyboard | pass (code) | plus gamepad; needs iPhone feel check |
 | I2 target sizes | pass (code) | thumb buttons 48–72 px, menu rows 48 px |
-| V3 flashing <= 3/s | pass | no strobe effects yet; recheck in phase 3 (vision flash) |
+| V3 flashing <= 3/s | pass | Vision flash is one 0.5 s fade (off with Reduce Motion); patrol lightbars alternate at 1.3 flashes/s per colour (0.6 with Reduce Motion), never full-screen; checked in code Dec 19 2026, needs an iPhone look |
 | V5 not color-only | pass | clue/locked states also differ by text |
 | V6 text size | partial | menus 14–15 px; some HUD captions are 9–11 px (phase 8) |
 | A1 audio on iPhone | needs iPhone | unlocks on Start tap; suspends on pause/background |
