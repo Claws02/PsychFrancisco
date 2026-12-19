@@ -2,89 +2,325 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#172b38">
-  <title>Psych: Santa Barbara — Prototype</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Psych: Santa Barbara — 3D Detective Adventure</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍍</text></svg>">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div id="game">
-    <canvas id="scene" aria-label="Playable Santa Barbara game scene"></canvas>
-    <div class="topbar">
-      <div class="brand"><span class="pineapple">🍍</span><div><strong>PSYCH</strong><small>SANTA BARBARA • FIELD TEST</small></div></div>
-      <div class="case-chip"><span class="live-dot"></span><span id="caseLabel">CASE 01 · THE MISSING NECKLACE</span></div>
-      <div class="top-actions"><button id="mapBtn" class="icon-btn" title="Toggle map">MAP <kbd>M</kbd></button><button id="helpBtn" class="icon-btn" title="Controls">?</button></div>
+    <canvas id="scene" aria-label="Playable 3D Santa Barbara detective scene"></canvas>
+
+    <!-- Vision & Sniffer Fullscreen FX Layers -->
+    <div id="visionFx" class="fx-layer fx-vision hidden" aria-hidden="true">
+      <div class="fx-scanlines"></div>
+      <div class="fx-vignette"></div>
+      <div class="fx-banner">
+        <span class="fx-badge">◉ SHAWN'S HYPER-OBSERVANT VISION ACTIVE</span>
+        <span class="fx-sub">Micro-details highlighted in 3D · Press <kbd>V</kbd> to exit · <kbd>R</kbd> Memory Log</span>
+      </div>
     </div>
 
-    <div class="mission-card panel">
-      <div class="eyebrow">CURRENT OBJECTIVE</div>
-      <h2 id="objectiveTitle">Check out the pier</h2>
-      <p id="objectiveText">Chief Vick needs a favor. Head to the Santa Barbara pier and see what you can find.</p>
+    <div id="snifferFx" class="fx-layer fx-sniffer hidden" aria-hidden="true">
+      <div class="fx-vignette-teal"></div>
+      <div class="fx-banner teal">
+        <span class="fx-badge">👃 GUS'S SUPER SNIFFER &amp; RESEARCH MODE</span>
+        <span class="fx-sub">Tracking scent trails &amp; chemical signatures · Press <kbd>V</kbd> to exit</span>
+      </div>
+    </div>
+
+    <!-- Title / Main Menu Overlay -->
+    <div id="titleOverlay" class="title-overlay">
+      <div class="title-card">
+        <div class="title-eyebrow">🍍 SANTA BARBARA • INTERACTIVE 3D MYSTERY</div>
+        <h1 class="title-logo">PSYCH<span>SANTA BARBARA</span></h1>
+        <p class="title-tagline">
+          Cruise Cabrillo Blvd in the Blueberry, spot micro-clues with Shawn's hyper-observant eye,
+          follow scent trails with Gus's Super Sniffer, connect the dots on the Case Board,
+          and deliver a dramatic “psychic” reveal in front of S.B.P.D.
+        </p>
+        <div class="title-episode-box">
+          <div class="ep-tag">EPISODE 01</div>
+          <div class="ep-name">The Wharf of Wall Street</div>
+          <div class="ep-desc">A $250,000 emerald necklace vanished from Stearns Wharf in broad daylight. Chief Vick wants answers before the press arrives.</div>
+        </div>
+        <div class="title-actions">
+          <button id="btnStartGame" class="btn-primary-lg">START INVESTIGATION</button>
+          <button id="btnContinueGame" class="btn-secondary-lg hidden">CONTINUE SAVED CASE</button>
+        </div>
+        <div class="title-hints">
+          <span><kbd>WASD</kbd> Move / Drive</span>
+          <span><kbd>Mouse</kbd> Drag to Orbit Camera</span>
+          <span><kbd>E</kbd> Interact</span>
+          <span><kbd>V</kbd> Vision / Sniffer</span>
+          <span><kbd>B</kbd> Case Board</span>
+          <span><kbd>TAB</kbd> Switch Shawn &amp; Gus</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="pineapple" title="Find all 5 hidden pineapples!">🍍</span>
+        <div>
+          <strong>PSYCH</strong>
+          <small>SANTA BARBARA • DETECTIVE AGENCY</small>
+        </div>
+      </div>
+
+      <div class="case-chip">
+        <span class="live-dot"></span>
+        <span id="caseLabel">EP 01 · THE WHARF OF WALL STREET</span>
+      </div>
+
+      <div class="top-actions">
+        <div class="pineapple-pill" id="pineappleCounter" title="Hidden Golden Pineapples found">
+          🍍 <span id="pineappleCount">0 / 5</span>
+        </div>
+        <button id="boardBtn" class="icon-btn accent" title="Open Evidence Board (B)">BOARD <kbd>B</kbd></button>
+        <button id="timeBtn" class="icon-btn" title="Cycle Time of Day (T)">☀️ <span id="timeLabel">AFTERNOON</span></button>
+        <button id="audioBtn" class="icon-btn" title="Toggle Sound &amp; Music">🔊</button>
+        <button id="mapBtn" class="icon-btn" title="Toggle City Map (M)">MAP <kbd>M</kbd></button>
+        <button id="helpBtn" class="icon-btn" title="Controls &amp; Guide (?)">?</button>
+      </div>
+    </header>
+
+    <!-- Left Mission Panel -->
+    <aside class="mission-card panel">
+      <div class="mission-head">
+        <div class="eyebrow" id="objectiveEyebrow">CURRENT OBJECTIVE</div>
+        <span class="district-tag" id="districtTag">CABRILLO BLVD</span>
+      </div>
+      <h2 id="objectiveTitle">Investigate Stearns Wharf</h2>
+      <p id="objectiveText">Chief Vick called in a favor. Drive the Blueberry or walk down to the pier and inspect the scene.</p>
       <div class="progress-track"><div id="progressFill"></div></div>
-      <div class="objective-foot"><span id="progressText">0 / 3 clues</span><span id="episodeTag">EPISODE 01</span></div>
+      <div class="objective-foot">
+        <span id="progressText">0 / 6 clues</span>
+        <span id="deductionText">0 / 3 deductions</span>
+      </div>
+    </aside>
+
+    <!-- Live Corner Mini-Map -->
+    <div class="corner-minimap panel" id="cornerMinimap" title="Click or press M to expand map">
+      <canvas id="minimapCanvas" width="168" height="168"></canvas>
+      <div class="minimap-badge">LIVE RADAR · <kbd>M</kbd></div>
+    </div>
+
+    <!-- Bottom-Left Status & Character Switcher -->
+    <div class="bottom-left">
+      <div class="status-pill"><span class="status-dot"></span><span id="modeLabel">ON FOOT</span></div>
+      <div class="status-pill" id="speedPill">BLUEBERRY <span class="car-health" id="carSpeedLabel">PARKED</span></div>
+      <button id="hornHintPill" class="status-pill clickable hidden" title="Honk Horn (H)">🎺 HORN <kbd>H</kbd> · DRIFT <kbd>SPACE</kbd></button>
     </div>
 
     <div class="character-card panel">
       <div class="portrait" id="portrait">S</div>
-      <div><div class="eyebrow">PLAYING AS</div><strong id="characterName">SHAWN SPENCER</strong><small id="characterTrait">Sharp eyes · questionable methods</small></div>
+      <div class="char-meta">
+        <div class="eyebrow">PLAYING AS</div>
+        <strong id="characterName">SHAWN SPENCER</strong>
+        <small id="characterTrait">Hyper-observant · questionable methods</small>
+      </div>
       <button id="switchBtn" class="switch-btn">SWITCH <kbd>TAB</kbd></button>
     </div>
 
-    <div class="interaction-hint" id="hint">Walk up to something interesting and press <kbd>E</kbd></div>
+    <!-- Center Interaction Prompt -->
+    <div class="interaction-hint" id="hint">Press <kbd>E</kbd> to interact</div>
 
-    <div class="bottom-left">
-      <div class="status-pill"><span class="status-dot"></span><span id="modeLabel">ON FOOT</span></div>
-      <div class="status-pill">BLUEBERRY <span class="car-health">● ● ●</span></div>
-    </div>
-
+    <!-- Bottom-Right Ability Controls -->
     <div class="bottom-right">
-      <button id="visionBtn" class="vision-button"><span class="vision-eye">◉</span><span><b>SHAWN'S VISION</b><small>REPLAY THE MOMENT <kbd>V</kbd></small></span><span class="vision-ready">READY</span></button>
-      <div class="control-note">WASD MOVE · E INTERACT · TAB SWITCH · V VISION</div>
+      <div class="ability-stack">
+        <button id="memoryBtn" class="secondary-action-btn" title="Open Memory Reconstruction Log (R)">
+          📸 MEMORY LOG <kbd>R</kbd>
+        </button>
+        <button id="visionBtn" class="vision-button">
+          <span class="vision-eye" id="abilityIcon">◉</span>
+          <span>
+            <b id="abilityTitle">SHAWN'S VISION</b>
+            <small id="abilitySub">SCAN 3D SCENE <kbd>V</kbd></small>
+          </span>
+          <span class="vision-ready" id="abilityState">READY</span>
+        </button>
+      </div>
+      <div class="control-note">WASD MOVE · DRAG ORBIT · E INTERACT · V ABILITY · B BOARD · TAB SWITCH</div>
     </div>
 
+    <!-- Mobile Touch Controls (auto-shown on touch devices) -->
+    <div id="mobileControls" class="mobile-controls hidden">
+      <div id="joystickZone" class="joystick-zone">
+        <div id="joystickKnob" class="joystick-knob"></div>
+      </div>
+      <div class="mobile-buttons">
+        <button id="mobInteract" class="mob-btn primary">E</button>
+        <button id="mobAbility" class="mob-btn yellow">◉</button>
+        <button id="mobSwitch" class="mob-btn">⇄</button>
+        <button id="mobBoard" class="mob-btn">📋</button>
+      </div>
+    </div>
+
+    <!-- Memory Reconstruction Overlay (R) -->
     <div id="visionOverlay" class="vision-overlay hidden">
-      <div class="vision-header"><span>MEMORY RECONSTRUCTION</span><span id="visionStage">SHAWN'S RECALL · 01</span></div>
+      <div class="vision-header">
+        <span>MEMORY RECONSTRUCTION ARCHIVE</span>
+        <span id="visionStage">SHAWN'S RECALL · 01</span>
+      </div>
       <div class="vision-content">
-        <div class="vision-label">A DETAIL YOU NOTICED</div>
+        <div class="vision-label" id="visionLocation">STEARNS WHARF</div>
         <h1 id="visionHeadline">Something isn't right.</h1>
-        <p id="visionDescription">Replay the moment. Look closely and decide which detail matters.</p>
-        <div id="visionClue" class="memory-clue">A glint of blue catches the afternoon light.</div>
-        <div class="vision-controls"><button id="visionPrev">← PREVIOUS DETAIL</button><span id="visionCount">1 / 3</span><button id="visionNext">NEXT DETAIL →</button></div>
-        <button id="closeVision" class="close-vision">RETURN TO THE SCENE <kbd>V</kbd></button>
+        <p id="visionDescription">Review the micro-details you've spotted across Santa Barbara.</p>
+        <div id="visionClue" class="memory-clue">Inspect clues in the 3D scene to lock them into Shawn's photographic memory.</div>
+        <div id="visionGusNote" class="gus-note hidden"></div>
+        <div class="vision-controls">
+          <button id="visionPrev">← PREVIOUS DETAIL</button>
+          <span id="visionCount">1 / 6</span>
+          <button id="visionNext">NEXT DETAIL →</button>
+        </div>
+        <button id="closeVision" class="close-vision">RETURN TO SANTA BARBARA <kbd>ESC</kbd></button>
       </div>
       <div class="vision-footer">MEMORY ISN'T MAGIC. IT'S WHAT YOU CHOOSE TO NOTICE.</div>
     </div>
 
+    <!-- Interactive Evidence Corkboard Overlay (B) -->
+    <div id="boardOverlay" class="modal-backdrop hidden">
+      <div class="board-modal panel">
+        <div class="modal-header">
+          <div>
+            <div class="eyebrow">PSYCH CASE BOARD · RED STRING DEDUCTIONS</div>
+            <h2>The Wharf of Wall Street</h2>
+          </div>
+          <div class="board-header-right">
+            <span class="board-stat" id="boardStat">0 / 3 Deductions Solved</span>
+            <button id="closeBoard" class="close-x">✕</button>
+          </div>
+        </div>
+
+        <div class="board-layout">
+          <div class="board-column">
+            <h3>DISCOVERED EVIDENCE <small>(Select 2 clues to connect)</small></h3>
+            <div id="boardCluesList" class="board-clues-grid"></div>
+            <div class="board-connect-bar">
+              <div id="selectedPairInfo" class="selected-pair">Pick two related clues to link a theory…</div>
+              <button id="btnLinkClues" class="btn-yellow" disabled>CONNECT CLUES</button>
+            </div>
+          </div>
+
+          <div class="board-column deductions-col">
+            <h3>SOLVED DEDUCTIONS</h3>
+            <div id="deductionsList" class="deductions-list"></div>
+
+            <div class="suspects-box">
+              <h4>KEY SUSPECTS</h4>
+              <div id="suspectsList" class="suspects-mini"></div>
+            </div>
+
+            <button id="btnStartReveal" class="btn-reveal hidden">
+              ⚡ READY FOR THE PSYCHIC REVEAL! (Go to S.B.P.D. or Click)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Climactic Psychic Reveal Confrontation Overlay -->
+    <div id="revealOverlay" class="modal-backdrop hidden">
+      <div class="reveal-modal panel">
+        <div class="reveal-top">
+          <span class="eyebrow">⚡ PSYCHIC REVELATION · S.B.P.D. BRIEFING</span>
+          <span class="reveal-step" id="revealStepLabel">STEP 1 OF 3</span>
+        </div>
+        <div class="reveal-stage-card">
+          <div class="reveal-speaker" id="revealSpeaker">CHIEF KAREN VICK</div>
+          <p class="reveal-prompt" id="revealPrompt"></p>
+        </div>
+        <div id="revealChoices" class="reveal-choices"></div>
+        <div class="reveal-feedback hidden" id="revealFeedback"></div>
+      </div>
+    </div>
+
+    <!-- Case Solved Victory Screen -->
+    <div id="victoryOverlay" class="modal-backdrop hidden">
+      <div class="victory-modal panel">
+        <div class="victory-badge">🍍 CASE CLOSED!</div>
+        <h1 id="victoryTitle">THE WHARF OF WALL STREET — SOLVED</h1>
+        <p class="victory-summary" id="victorySummary"></p>
+        <div class="victory-stats">
+          <div class="v-stat"><span class="v-label">DETECTIVE GRADE</span><strong id="vGrade">S</strong></div>
+          <div class="v-stat"><span class="v-label">CLUES FOUND</span><strong id="vClues">6 / 6</strong></div>
+          <div class="v-stat"><span class="v-label">PINEAPPLES</span><strong id="vPineapples">0 / 5</strong></div>
+          <div class="v-stat"><span class="v-label">PSYCHIC ACCURACY</span><strong id="vAccuracy">100%</strong></div>
+        </div>
+        <div class="victory-actions">
+          <button id="btnFreeRoam" class="btn-primary-lg">CONTINUE FREE ROAM (FIND PINEAPPLES)</button>
+          <button id="btnReplayCase" class="btn-secondary-lg">REPLAY CASE FROM START</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full City Map Overlay (M) -->
     <div id="mapOverlay" class="map-overlay hidden panel">
-      <div class="map-title"><div><div class="eyebrow">CITY GUIDE</div><h2>Santa Barbara</h2></div><button id="closeMap">✕</button></div>
-      <div class="mini-map">
-        <div class="map-water"></div><div class="map-road road-a"></div><div class="map-road road-b"></div><div class="map-road road-c"></div>
-        <span class="map-pin pin-pier">PIER</span><span class="map-pin pin-office">PSYCH</span><span class="map-pin pin-you">YOU</span>
+      <div class="map-title">
+        <div>
+          <div class="eyebrow">SANTA BARBARA CITY GUIDE</div>
+          <h2>Waterfront &amp; Downtown</h2>
+        </div>
+        <button id="closeMap" class="close-x">✕</button>
       </div>
-      <p class="map-help">Explore the waterfront, downtown blocks, and Psych office. The yellow marker is your current objective.</p>
-      <div class="map-legend"><span>● Shawn</span><span>◆ Objective</span><span>● Psych office</span></div>
+      <div class="full-map-wrap">
+        <canvas id="fullMapCanvas" width="380" height="320"></canvas>
+      </div>
+      <p class="map-help">Live GPS view of Stearns Wharf, Cabrillo Blvd, Psych Office, Harbor Cafe, and S.B.P.D. Gold rings pulse over uncollected clues.</p>
+      <div class="map-legend">
+        <span><i class="dot dot-you"></i> Active</span>
+        <span><i class="dot dot-car"></i> Blueberry</span>
+        <span><i class="dot dot-clue"></i> Clue</span>
+        <span><i class="dot dot-npc"></i> Person</span>
+      </div>
     </div>
 
+    <!-- Dialogue Box -->
     <div id="dialogue" class="dialogue panel hidden">
-      <div class="dialogue-speaker" id="speaker">GUS</div>
-      <p id="dialogueText"></p>
-      <button id="dialogueContinue">GOT IT <kbd>ENTER</kbd></button>
-    </div>
-
-    <div id="helpOverlay" class="help-overlay hidden panel">
-      <button id="closeHelp" class="close-help">✕</button><div class="eyebrow">FIELD GUIDE</div><h2>How to play</h2>
-      <div class="help-grid">
-        <div><kbd>W A S D</kbd><b>Move / drive</b><small>Explore the neighborhood or cruise in the Blueberry.</small></div>
-        <div><kbd>E</kbd><b>Interact</b><small>Talk to people, inspect clues, and enter the car.</small></div>
-        <div><kbd>V</kbd><b>Shawn's vision</b><small>Replay a memory and inspect details you may have missed.</small></div>
-        <div><kbd>TAB</kbd><b>Switch characters</b><small>Swap between Shawn and Gus for different observations.</small></div>
-        <div><kbd>M</kbd><b>City map</b><small>Check the local landmarks and your position.</small></div>
+      <div class="dialogue-head">
+        <div class="dialogue-avatar" id="dialogueAvatar">G</div>
+        <div>
+          <div class="dialogue-speaker" id="speaker">GUS</div>
+          <div class="dialogue-role" id="speakerRole">Pharmaceutical Rep &amp; Partner</div>
+        </div>
+        <div class="dialogue-page" id="dialoguePage">1 / 1</div>
       </div>
-      <p class="help-tip">Prototype tip: collect three clues at the pier, then return to Gus and compare what you found.</p>
+      <p id="dialogueText"></p>
+      <div class="dialogue-choices hidden" id="dialogueChoices"></div>
+      <div class="dialogue-foot">
+        <span class="dialogue-tip">Press <kbd>ENTER</kbd> or <kbd>SPACE</kbd> to continue</span>
+        <button id="dialogueContinue">CONTINUE <kbd>ENTER</kbd></button>
+      </div>
     </div>
 
-    <div id="toast" class="toast"></div>
+    <!-- Help / Controls Overlay -->
+    <div id="helpOverlay" class="help-overlay hidden panel">
+      <button id="closeHelp" class="close-help">✕</button>
+      <div class="eyebrow">PSYCH AGENCY FIELD MANUAL</div>
+      <h2>How to Play</h2>
+      <div class="help-grid">
+        <div><kbd>W A S D</kbd><b>Move / Drive</b><small>Walk Santa Barbara or cruise &amp; drift in the Blueberry.</small></div>
+        <div><kbd>Mouse</kbd><b>Orbit &amp; Zoom</b><small>Click-drag to orbit camera, scroll wheel to zoom.</small></div>
+        <div><kbd>E</kbd><b>Interact</b><small>Examine clues, question suspects, grab pineapples, enter car.</small></div>
+        <div><kbd>V</kbd><b>Special Ability</b><small>Shawn's 3D Vision highlights micro-clues; Gus's Super Sniffer reveals scent trails!</small></div>
+        <div><kbd>TAB</kbd><b>Switch Partner</b><small>Swap between Shawn &amp; Gus anytime—your partner follows automatically.</small></div>
+        <div><kbd>B</kbd><b>Evidence Board</b><small>Connect discovered clues with red string to unlock the Psychic Reveal.</small></div>
+        <div><kbd>H / SPC</kbd><b>Car Controls</b><small>Honk the Blueberry's horn (H) or handbrake drift (Space) while driving.</small></div>
+        <div><kbd>T / M / R</kbd><b>World &amp; Logs</b><small>Cycle Time of Day (T), open Map (M), or open Memory Log (R).</small></div>
+      </div>
+      <div class="help-footer-row">
+        <p class="help-tip">Tip: Switch to Gus near clues and suspects—his Super Sniffer and research unlock extra angles Shawn misses!</p>
+        <button id="btnResetSave" class="btn-danger-sm">Reset Save</button>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
-  <script type="module" src="game.js"></script>
+
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>

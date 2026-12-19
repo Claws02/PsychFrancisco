@@ -1,66 +1,55 @@
-# Psych: Santa Barbara — Browser Prototype
+# 🍍 Psych: Santa Barbara — 3D Detective Adventure
 
-A small, playable browser-based concept prototype for a third-person, stylized open-world detective game inspired by the *Psych* premise. This is a fan-made prototype and is not affiliated with or endorsed by the rights holders.
+A full-featured, stylized 3D open-world browser detective game inspired by *Psych*, built with **Three.js** and vanilla ES Modules so it deploys directly to **GitHub Pages** with zero build step.
 
-## Run locally
+*(Fan-made interactive project; not affiliated with or endorsed by the rights holders.)*
 
-The project uses Three.js as an ES module from jsDelivr, so run it from a local web server (opening `index.html` directly may block module loading).
+## ✨ What's Included
 
-### Option A — Python
+- **Explorable 3D Santa Barbara Waterfront**: Animated shimmering ocean waves, sandy beach with umbrellas and surfboards, Stearns Wharf pier with pilings, lamps, bait shack, ice cream kiosk, and bobbing sailboats, the **Psych Office**, **S.B.P.D. Headquarters** with patrol cruisers, **Harbor Breeze Cafe**, swaying curved palm trees, drifting clouds, circling seagulls, Santa Ynez mountain silhouettes, ambient traffic & strolling pedestrians, plus a live **Time of Day** toggle (Afternoon / Golden Sunset / Twilight).
+- **Playable Shawn & Gus + Partner AI**: Switch seamlessly between **Shawn Spencer** and **Burton "Gus" Guster** (`TAB`). Your inactive partner follows you around town and rides shotgun in the Blueberry!
+- **Unique Partner Abilities (`V`)**:
+  - **Shawn's 3D Hyper-Observant Vision**: Shifts the 3D scene into a stylized focus mode with pulsing golden beacons on micro-clues and unlocks the **Memory Reconstruction Archive (`R`)**.
+  - **Gus's Super Sniffer & Research Mode**: Reveals glowing 3D scent trails (sandalwood cologne, wet velvet, diesel residue) and unlocks unique pharmaceutical/financial clue insights.
+- **Drivable Blueberry (2002 Toyota Echo)**: Arcade driving physics, steering/spinning wheels, brake lights, automatic dusk headlights, handbrake drift (`SPACE`), and horn (`H`).
+- **Complete Playable Episode — *The Wharf of Wall Street***:
+  - 6 physical 3D clues across Stearns Wharf, Harbor Breeze Cafe, and S.B.P.D.
+  - Interactive **Red-String Evidence Corkboard (`B`)** to connect clues into 3 core deductions.
+  - Climactic **Psychic Reveal Confrontation** in front of Chief Vick, Detective Lassiter, and Juliet O'Hara with detective grading (`S / A / B`) and Free Roam unlock.
+  - **5 Hidden Golden Pineapples** tucked around Santa Barbara to discover.
+- **Procedural Web Audio Engine**: Toggleable coastal detective soundtrack + custom synthesized SFX (footsteps, engine purr, horn, vision flash chime, clue stinger, pineapple fanfare) with zero external audio files.
+- **Live Radar Mini-Map & Full GPS Map (`M`)**, **Mouse Orbit/Zoom Camera**, **Auto-Save (`localStorage`)**, and **Mobile Touch Controls**.
+
+## 🚀 Deploy to GitHub Pages (2 Minutes)
+
+1. Unzip this archive and upload **all files and folders** (`index.html`, `styles.css`, `.nojekyll`, `README.md`, and the `js/` folder) to the root of a GitHub repository.
+2. Go to **Settings → Pages** in your GitHub repository.
+3. Under **Build and deployment**, choose **Deploy from a branch**.
+4. Select `main` and `/ (root)`, then click **Save**.
+5. Wait ~1 minute and open your live GitHub Pages URL!
+
+## 💻 Run Locally
+
+Because the game uses ES modules, serve the folder over HTTP:
 
 ```bash
-python -m http.server 8000
+python3 -m http.server 8000
 ```
 
-Then visit <http://localhost:8000>.
+Then open <http://localhost:8000>.
 
-### Option B — VS Code
+## 🎮 Controls
 
-Install the **Live Server** extension, right-click `index.html`, and choose **Open with Live Server**.
-
-## Upload to GitHub Pages
-
-1. Create a new GitHub repository.
-2. Upload the contents of this folder (`index.html`, `styles.css`, `game.js`, `README.md`) to the repository root.
-3. Open **Settings → Pages**.
-4. Under **Build and deployment**, select **Deploy from a branch**.
-5. Select `main` and `/ (root)`, then save.
-6. Wait for the Pages deployment and open the URL GitHub provides.
-
-## Controls
-
-| Key | Action |
+| Control | Action |
 |---|---|
-| W A S D | Move / drive |
-| E | Interact |
-| V | Open / close Shawn's vision |
-| Tab | Switch Shawn / Gus |
-| M | Toggle city map |
-| Esc | Close overlays |
-
-## Current prototype features
-
-- Small explorable Santa Barbara-inspired waterfront neighborhood.
-- Third-person follow camera and stylized 3D environment.
-- Walk around and drive the Blueberry.
-- Switch between Shawn and Gus.
-- Three discoverable crime-scene clues.
-- Unlimited vision / memory-replay interface.
-- Objective progression and short dialogue interactions.
-- Basic map, HUD, and control guide.
-
-## Prototype limitations / next development pass
-
-- This is a gameplay and visual-direction prototype, not a complete episode or production-ready open world.
-- The city is a compact test district; buildings and pedestrians are placeholders.
-- The current vision screen is a clue-memory reconstruction UI, not a fully animated cinematic flashback.
-- Character-specific abilities, robust collision, mission save/load, voice acting, full evidence-board logic, and richer NPC behavior remain to be implemented.
-- The project currently loads Three.js from a CDN, so an internet connection is required. A later build can vendor dependencies for offline use.
-
-## Suggested next milestones
-
-1. Add proper third-person character animation and collision.
-2. Add a real camera transition into a replayable flashback scene.
-3. Build a drag-and-drop evidence board with deductions and contradictions.
-4. Add a complete first episode with branching investigation outcomes.
-5. Expand the map with a Psych office interior, police station, shops, and more streets.
+| `W A S D` / Arrow Keys | Move on foot / Drive the Blueberry |
+| Mouse Drag + Scroll | Orbit & zoom camera |
+| `E` | Interact (inspect clues, talk, grab pineapples, enter/exit Blueberry) |
+| `V` | Toggle Shawn's 3D Vision / Gus's Super Sniffer |
+| `TAB` | Switch between Shawn & Gus |
+| `B` | Open Evidence Corkboard |
+| `R` | Open Memory Reconstruction Archive |
+| `M` | Expand City GPS Map |
+| `T` | Cycle Time of Day (Afternoon / Sunset / Twilight) |
+| `H` / `SPACE` | Honk Blueberry horn / Handbrake drift (while driving) |
+| `ESC` | Close overlays |
