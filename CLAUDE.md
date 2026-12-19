@@ -39,15 +39,20 @@ Fan-made 3D detective game. Three.js r160 from a pinned CDN, vanilla ES modules,
 | `js/characters.js` | Procedural characters and the Blueberry |
 | `js/episodes/` | Case files: `index.js` (registry, which case is selected), `ep1.js` Wharf of Wall Street, `ep2.js` Surf Classic, `ep3.js` Lighthouse Ghost. Each exports the same data contract (META, NPCS, CLUES, DEDUCTIONS, PINEAPPLES, timeline, echoes, micro-clues, scents, interrogations, reveal). main.js loads the chosen one with `await import()` |
 | `js/challenges.js` | Blueberry time trials (drive through a gold ring) and smoothie deliveries (cafe counter); local best times |
+| `js/vehicle.js` | Blueberry handling (velocity + grip, so the handbrake slides), spring suspension, skid-mark pool, drift smoke, reverse lights |
+| `js/radio.js` | Three procedural radio stations (surf rock, synth, jazz) scheduled on the audio clock |
+| `js/citylife.js` | Pedestrians that sidestep you and the car, promenade joggers, patrol cruisers with lightbars |
 | `js/banter.js` | Short partner lines by district, room, speed, night and idling; `{cast}` tokens |
-| `js/audio.js` | Procedural Web Audio (music bus + SFX bus) |
+| `js/audio.js` | Web Audio buses (music, SFX), sound effects, surface footsteps (wood, sand, grass, concrete), 4-gear engine |
+| `js/music.js` | Adaptive score: 7 stems crossfaded by mood (title, explore, cruise, focus, interrogation, reveal), darker at night, steps aside for the radio |
+| `js/ambience.js` | Surf by distance to the water, gulls by day, crickets at night, room tone indoors |
 | `js/minimap.js` | Corner radar and full map |
 | `tools/smoke/` | Dev-only headless test (jsdom + stubbed WebGL). Not shipped, not loaded by the game |
 | `tools/render/` | Dev-only real renders: headless-gl (Mesa, WebGL1) + jsdom, writes PNGs to `qa/shots/` (git-ignored). Linux + `xvfb-run` |
 
 ## Input actions
-`interact, confirm, ability, switch, board, memory, map, time, horn, pause, back` (events) and `drift, sprint` (held).
-Gamepad uses the standard mapping: A interact, B back/handbrake, X ability, Y switch, LB memory, RB board, LT/RT brake/gas, View map, Start pause, L3 sprint, R3 or D-pad right time, D-pad up horn.
+`interact, confirm, ability, switch, board, memory, map, time, horn, radio, pause, back` (events) and `drift, sprint` (held).
+Gamepad uses the standard mapping: A interact, B back/handbrake, X ability, Y switch, LB memory, RB board, LT/RT brake/gas, View map, Start pause, L3 sprint, R3 or D-pad right time, D-pad up horn, D-pad left radio.
 
 ## Verify
 ```bash

@@ -148,6 +148,8 @@ const plan = JSON.parse(process.env.PLAN || '[]');
 if (!plan.length) plan.push({ name: 'title', frames: 4 });
 for (const p of plan) {
   if (p.click) window.document.getElementById(p.click)?.click();
+  if (p.down) [].concat(p.down).forEach((k) => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: k })));
+  if (p.up) [].concat(p.up).forEach((k) => window.dispatchEvent(new window.KeyboardEvent('keyup', { key: k })));
   if (p.clickSel) window.document.querySelector(p.clickSel)?.click();
   if (p.key) { window.dispatchEvent(new window.KeyboardEvent('keydown', { key: p.key })); step(1); window.dispatchEvent(new window.KeyboardEvent('keyup', { key: p.key })); }
   // Declarative steps (no eval): hour, teleport [x,y,z], yaw, pitch, state {key: value}, stats

@@ -12,6 +12,8 @@ const runs = [
   { name: 'corkboard + interrogation + reveal', env: { SCENARIO: 'scenarios/cases.mjs', KEYS: '' } },
   { name: 'districts + interiors', env: { SCENARIO: 'scenarios/districts.mjs', KEYS: '' } },
   { name: 'episode 02 + challenges', env: { SCENARIO: 'scenarios/episodes.mjs', KEYS: '', URLQ: '&ep=ep2', PRESEED: JSON.stringify({ psych_sb_save_v3: { version: 3, currentEpisode: 'ep1', episodes: {}, global: { pineapples: ['p1'], timeModeIdx: 0, activeChar: 'shawn' } } }) } },
+  { name: 'driving + radio + city', env: { SCENARIO: 'scenarios/driving.mjs', KEYS: '' } },
+  { name: 'adaptive audio', env: { SCENARIO: 'scenarios/audio.mjs', KEYS: '' } },
   { name: 'episode 03', env: { SCENARIO: 'scenarios/episodes.mjs', KEYS: '', URLQ: '&ep=ep3', PRESEED: JSON.stringify({ psych_sb_save_v3: { version: 3, currentEpisode: 'ep1', episodes: {}, global: { pineapples: ['p1'], timeModeIdx: 0, activeChar: 'shawn' } } }) } },
   {
     name: 'v2 save migration',
