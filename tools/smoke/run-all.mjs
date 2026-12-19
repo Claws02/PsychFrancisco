@@ -10,6 +10,7 @@ const runs = [
   { name: 'foundation', env: { SCENARIO: 'scenarios/foundation.mjs', KEYS: '' } },
   { name: 'vision + sniffer + notebook', env: { SCENARIO: 'scenarios/vision.mjs', KEYS: '' } },
   { name: 'corkboard + interrogation + reveal', env: { SCENARIO: 'scenarios/cases.mjs', KEYS: '' } },
+  { name: 'districts + interiors', env: { SCENARIO: 'scenarios/districts.mjs', KEYS: '' } },
   {
     name: 'v2 save migration',
     env: {

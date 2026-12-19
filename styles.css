@@ -1588,3 +1588,27 @@ body.in-reveal #revealOverlay { background: linear-gradient(180deg, rgba(0, 0, 0
 .rank-bar i { display: block; height: 100%; background: linear-gradient(90deg, #4fd1be, #f4c84a); }
 .rank-row b { color: var(--yellow); text-align: right; }
 body.in-reveal .reveal-modal { max-height: 58vh; overflow-y: auto; margin-bottom: calc(7vh + var(--safe-b)); }
+
+/* ===== Phase 5: doors and interiors ===== */
+.door-fade {
+  position: fixed;
+  inset: 0;
+  background: #0b0f12;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  z-index: 60;
+}
+.door-fade.on { opacity: 1; pointer-events: auto; }
+body.reduce-motion .door-fade { transition-duration: 0.1s; }
+.choice-cancel {
+  margin-top: 12px;
+  min-height: 44px;
+  width: 100%;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: inherit;
+  border-radius: 10px;
+  font: 700 15px/1 'DM Sans', sans-serif;
+  letter-spacing: 0.6px;
+}

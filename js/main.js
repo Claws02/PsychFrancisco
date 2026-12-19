@@ -17,6 +17,7 @@ import { createSniffer } from './sniffer.js';
 import { createNotebook } from './notebook.js';
 import { createCorkboard } from './corkboard.js';
 import { createInterrogation } from './interrogation.js';
+import { createInteriors } from './interiors.js';
 
 const EPISODE_ID = 'ep1';
 // Escape data before it joins an HTML string (all text is ours today; this keeps it safe if that changes).
@@ -101,9 +102,10 @@ const NPCS = [
     name: CAST.vick.name,
     role: CAST.vick.role,
     avatar: CAST.vick.avatar,
-    x: 39.4,
-    z: 7.4,
-    rotY: 1.1,
+    room: 'sbpd',
+    x: 5.6,
+    z: 0.4,
+    rotY: -0.6,
     mesh: createCharacter({ shirt: '#f0f0f0', jacket: '#23364a', pants: '#1e2c3a', skin: '#e5b899', hair: '#d8b46a' })
   },
   {
@@ -111,9 +113,10 @@ const NPCS = [
     name: CAST.lassie.name,
     role: CAST.lassie.role,
     avatar: CAST.lassie.avatar,
-    x: 40.2,
-    z: 6.6,
-    rotY: 0.8,
+    room: 'sbpd',
+    x: -6.7,
+    z: 2.3,
+    rotY: 1.2,
     mesh: createCharacter({ shirt: '#eef2f5', jacket: '#2c3640', tie: '#8a2c2c', pants: '#252e36', skin: '#e0b090', hair: '#2a221d' })
   },
   {
@@ -121,9 +124,10 @@ const NPCS = [
     name: CAST.juliet.name,
     role: CAST.juliet.role,
     avatar: CAST.juliet.avatar,
-    x: 38.6,
-    z: 8.6,
-    rotY: 1.4,
+    room: 'sbpd',
+    x: 2.6,
+    z: 1.8,
+    rotY: -1.1,
     mesh: createCharacter({ shirt: '#f5dce0', jacket: '#3b4c5e', pants: '#273542', skin: '#e8bca0', hair: '#e2c06e' })
   },
   {
@@ -158,11 +162,23 @@ const NPCS = [
   }
 ];
 
+// Interiors: Psych office, S.B.P.D. bullpen + interrogation room, Harbor Breeze Cafe (own scenes)
+const interiors = createInteriors({ quality: settings.quality });
+const roomOf = (id) => (id ? interiors.rooms[id] : null);
+
 NPCS.forEach((n) => {
-  n.mesh.position.set(n.x, n.z < -33 && Math.abs(n.x) < 9 ? 0.2 : 0, n.z);
+  n.room = n.room || null;
+  n.mesh.position.set(n.x, n.room ? 0 : world.heightAt(n.x, n.z), n.z);
   n.mesh.rotation.y = n.rotY;
-  scene.add(n.mesh);
+  (n.room ? roomOf(n.room).scene : scene).add(n.mesh);
 });
+// A barista behind the cafe counter (set dressing)
+{
+  const barista = createCharacter({ shirt: '#ef765e', pants: '#2b3947', skin: '#c98e68', hair: '#2a1d17' });
+  barista.position.set(-1.0, 0, -2.9);
+  interiors.rooms.cafe.scene.add(barista);
+  interiors.rooms.cafe.barista = barista;
+}
 
 // Time of day (sky, sun/moon, fog, ocean, lamps, windows, headlights) and post-processing
 const atmosphere = createAtmosphere({ scene, renderer, sunLight, hemiLight, sky: world.sky, ocean: world.ocean, world, car });
@@ -274,6 +290,8 @@ function updateParticles(dt) {
 const state = {
   started: false,
   paused: false,
+  inside: null, // id of the room the player is in, or null outdoors
+  door: null, // active door fade { phase, t, target }
   microFound: new Set(),
   bonusSolved: new Set(),
   liesCaught: new Set(),
@@ -445,7 +463,15 @@ function updateHUD() {
 }
 
 function updateDistrictTag(pos) {
+  if (state.inside) {
+    document.getElementById('districtTag').textContent = roomOf(state.inside).name.toUpperCase();
+    return;
+  }
   let district = 'DOWNTOWN SANTA BARBARA';
+  if (Math.hypot(pos.x - 88, pos.z - 2) < 16) district = 'LIGHTHOUSE OVERLOOK';
+  else if (pos.x < -62 && pos.z < -33) district = 'SANTA BARBARA MARINA';
+  else if (pos.x < -40 && pos.z < -27) district = 'WEST BEACH';
+  else
   if (pos.z < -34 && Math.abs(pos.x) < 10) district = 'STEARNS WHARF PIER';
   else if (pos.z < -28 && pos.x < -14 && pos.x > -34) district = 'HARBOR BREEZE CAFE';
   else if (pos.z < -28) district = 'SANTA BARBARA BEACH';
@@ -598,6 +624,7 @@ const interrogation = createInterrogation({
     saveGame();
   },
   onEnd: (r) => {
+    returnBorrowed();
     if (r.reason === 'clammed') showToast('They clammed up. Find more evidence and try again.');
     updateHUD();
   }
@@ -615,26 +642,36 @@ function cutTo(shotIndex) {
   state.cinematic = { pos: _cinePos, look: _cineLook, snap: !settings.reduceMotion };
 }
 
+function placeMesh(mesh, [x, z, yaw]) {
+  mesh.position.set(x, 0, z);
+  mesh.rotation.y = yaw;
+  resetPose(mesh);
+}
+// The reveal plays in the S.B.P.D. bullpen: step inside (no fade), bring Victor in, place everyone.
 function stageReveal() {
-  const victor = NPCS.find((n) => n.id === 'victor');
-  const [sx, sz, sy] = REVEAL_STAGE.shawn;
-  const [gx, gz, gy] = REVEAL_STAGE.gus;
-  const [vx, vz, vy] = REVEAL_STAGE.victor;
   if (state.driving) {
     state.driving = false;
+    state.carSpeed = 0;
+    audio.stopEngine();
     shawnMesh.visible = gusMesh.visible = true;
   }
-  shawnMesh.position.set(sx, 0, sz);
-  shawnMesh.rotation.y = sy;
-  gusMesh.position.set(gx, 0, gz);
-  gusMesh.rotation.y = gy;
-  if (victor) {
-    victor.mesh.position.set(vx, 0, vz);
-    victor.mesh.rotation.y = vy;
-    resetPose(victor.mesh);
-  }
-  resetPose(shawnMesh);
-  resetPose(gusMesh);
+  moveInside(REVEAL_STAGE.room);
+  const room = roomOf(REVEAL_STAGE.room);
+  const C = REVEAL_STAGE.cast;
+  placeMesh(shawnMesh, C.shawn);
+  placeMesh(gusMesh, C.gus);
+  NPCS.forEach((n) => {
+    if (!C[n.id]) return;
+    if (!n.room) borrowNpc(n, room);
+    placeMesh(n.mesh, C[n.id]);
+  });
+}
+// Put the officers back at their desks and Victor back outside once the reveal is over.
+function unstageReveal() {
+  NPCS.forEach((n) => {
+    if (n.room) placeMesh(n.mesh, [n.x, n.z, n.rotY]);
+  });
+  returnBorrowed();
 }
 
 function psychicPose(on) {
@@ -716,6 +753,7 @@ function computeRank(r) {
 }
 
 function finishCase() {
+  unstageReveal();
   document.getElementById('revealOverlay').classList.add('hidden');
   document.body.classList.remove('in-reveal');
   state.cinematic = null;
@@ -780,6 +818,162 @@ function renderMemoryLog() {
 // ============================================
 // INTERACTIONS
 // ============================================
+// Collision and ground height for wherever the player is (outdoors or inside a room)
+function blocked(x, z, r) {
+  const room = roomOf(state.inside);
+  return room ? room.isBlocked(x, z, r) : world.isBlocked(x, z, r);
+}
+function groundY(x, z) {
+  return state.inside ? 0 : world.heightAt(x, z);
+}
+
+// ============================================
+// DOORS & INTERIORS
+// ============================================
+// Move the pair into a room (no fade). Used by the door fade and by the reveal.
+function moveInside(id) {
+  const room = roomOf(id);
+  if (!room) return;
+  state.inside = id;
+  vision.deactivate();
+  sniffer.setActive(false);
+  state.visionActive = state.snifferActive = false;
+  const a = getActiveActor();
+  const b = getPartnerActor();
+  room.scene.add(shawnMesh, gusMesh);
+  a.position.set(room.spawn.x, 0, room.spawn.z);
+  a.rotation.y = room.spawn.yaw;
+  b.position.set(room.spawn.x + 1.3, 0, room.spawn.z - 0.3);
+  b.rotation.y = room.spawn.yaw;
+  resetPose(a);
+  resetPose(b);
+  state.camYaw = room.spawn.yaw + Math.PI;
+  state.camPitch = 0.3;
+  camera.fov = 68; // a wider lens indoors, where the camera can't back away
+  camera.updateProjectionMatrix();
+  if (room.setShelf) room.setShelf(state.foundPineapples.size);
+  postfx.setScene(room.scene);
+  camera.position.set(room.spawn.x, 2.4, room.spawn.z + 2);
+}
+
+function moveOutside() {
+  if (!state.inside) return;
+  const door = interiors.doors.find((d) => d.room === state.inside);
+  unstageReveal();
+  state.inside = null;
+  scene.add(shawnMesh, gusMesh);
+  const to = door ? door.exitTo : { x: 0, z: -26, yaw: 0 };
+  const a = getActiveActor();
+  const b = getPartnerActor();
+  a.position.set(to.x, world.heightAt(to.x, to.z), to.z);
+  a.rotation.y = to.yaw;
+  b.position.set(to.x - 1.1, 0, to.z + 0.4);
+  b.rotation.y = to.yaw;
+  state.camYaw = to.yaw + Math.PI;
+  postfx.setScene(scene);
+  camera.fov = 54;
+  camera.updateProjectionMatrix();
+  camera.position.set(to.x, 3.5, to.z - 5);
+}
+
+// Door fade: darken, swap scenes at full black, then fade back in. Driven by the game loop.
+function startDoor(target) {
+  if (state.door || state.driving) return;
+  audio.playClick();
+  state.door = { phase: 'out', t: 0, target };
+  document.getElementById('doorFade').classList.add('on');
+}
+function updateDoor(dt) {
+  const d = state.door;
+  if (!d) return;
+  const half = settings.reduceMotion ? 0.12 : 0.32;
+  d.t += Math.max(dt, 1 / 60); // at least one 60 Hz step per frame, so a stalled clock can't trap the player
+  if (d.phase === 'out' && d.t >= half) {
+    if (d.target) moveInside(d.target);
+    else moveOutside();
+    d.phase = 'in';
+    d.t = 0;
+    document.getElementById('doorFade').classList.remove('on');
+    if (state.inside) showToast(`📍 ${roomOf(state.inside).name}`);
+  } else if (d.phase === 'in' && d.t >= half) {
+    state.door = null;
+  }
+}
+
+// A small chooser (used by the interrogation room)
+function openChoice({ eyebrow, title, options }) {
+  document.getElementById('choiceEyebrow').textContent = eyebrow;
+  document.getElementById('choiceTitle').textContent = title;
+  const list = document.getElementById('choiceList');
+  list.textContent = '';
+  options.forEach((o) => {
+    const b = document.createElement('button');
+    b.className = 'btn-secondary-lg';
+    b.textContent = o.label;
+    b.addEventListener('click', () => {
+      document.getElementById('choiceOverlay').classList.add('hidden');
+      o.onPick();
+    });
+    list.appendChild(b);
+  });
+  document.getElementById('choiceOverlay').classList.remove('hidden');
+  const first = list.querySelector('button');
+  if (first) first.focus();
+}
+
+// Suspects live outdoors; the interrogation room and the reveal borrow them for a scene.
+const borrowed = [];
+function borrowNpc(n, room) {
+  if (borrowed.some((b) => b.n === n)) return;
+  borrowed.push({ n, parent: n.mesh.parent, pos: n.mesh.position.clone(), rot: n.mesh.rotation.y });
+  room.scene.add(n.mesh);
+}
+function returnBorrowed() {
+  while (borrowed.length) {
+    const b = borrowed.pop();
+    b.parent.add(b.n.mesh);
+    b.n.mesh.position.copy(b.pos);
+    b.n.mesh.rotation.y = b.rot;
+    resetPose(b.n.mesh);
+  }
+}
+
+function bringInSuspect(n) {
+  const room = roomOf('sbpd');
+  const seat = room.interrogation;
+  borrowNpc(n, room);
+  n.mesh.position.set(seat.suspect.x, 0, seat.suspect.z);
+  n.mesh.rotation.y = Math.PI / 2;
+  const hero = getActiveActor();
+  hero.position.set(seat.hero.x, 0, seat.hero.z);
+  getPartnerActor().position.set(seat.hero.x + 0.2, 0, seat.hero.z + 1.6);
+  interrogation.open(n, INTERROGATIONS[n.id], { gap: 2.4 });
+}
+
+function useRoomObject(it) {
+  audio.playClick();
+  if (it.kind === 'board') return openBoard();
+  if (it.kind === 'shelf') {
+    const n = state.foundPineapples.size;
+    return openDialogue({ speaker: CAST.gus.short, avatar: 'G', text: `${n} of 15 spots filled. This case hides ${PINEAPPLES.length}; the rest are out there in other cases, Shawn.` });
+  }
+  if (it.kind === 'counter') {
+    return openDialogue([
+      { speaker: 'BARISTA', avatar: 'B', role: 'Harbor Breeze Cafe', text: 'Pineapple smoothie again? I started blending one the second the Blueberry pulled up.' },
+      { speaker: CAST.shawn.short, avatar: 'S', text: 'Put it on the Psych tab. Gus will cover it.' }
+    ]);
+  }
+  if (it.kind === 'note') return openDialogue({ speaker: CAST.shawn.short, avatar: 'S', text: it.text });
+  if (it.kind === 'interrogate') {
+    const suspects = NPCS.filter((n) => INTERROGATIONS[n.id] && !(state.caseSolved && n.id === 'victor'));
+    return openChoice({
+      eyebrow: 'INTERROGATION ROOM',
+      title: 'Who do you bring in?',
+      options: suspects.map((n) => ({ label: n.name, onPick: () => bringInSuspect(n) }))
+    });
+  }
+}
+
 function getActiveActor() {
   if (state.driving) return car;
   return state.activeChar === 'shawn' ? shawnMesh : gusMesh;
@@ -791,6 +985,13 @@ function getPartnerActor() {
 
 function buildInteractables() {
   const list = [];
+  const room = roomOf(state.inside);
+  if (room) {
+    room.interactables.forEach((it) => list.push({ type: 'room', ref: it, label: it.kind === 'shelf' ? `Pineapple shelf · ${state.foundPineapples.size} of 15` : it.label, x: it.x, z: it.z }));
+    NPCS.forEach((n) => n.room === room.id && list.push({ type: 'npc', ref: n, label: `Talk to ${n.name}`, x: n.x, z: n.z }));
+    list.push({ type: 'exit', label: `Leave the ${room.name}`, x: room.exit.x, z: room.exit.z });
+    return list;
+  }
   CLUES.forEach((c) => {
     list.push({
       type: 'clue',
@@ -806,15 +1007,15 @@ function buildInteractables() {
     }
   });
   NPCS.forEach((n) => {
-    list.push({ type: 'npc', ref: n, label: `Talk to ${n.name}`, x: n.x, z: n.z });
+    if (!n.room) list.push({ type: 'npc', ref: n, label: `Talk to ${n.name}`, x: n.x, z: n.z });
   });
+  interiors.doors.forEach((d) => list.push({ type: 'door', ref: d, label: d.label, x: d.x, z: d.z }));
   list.push({
     type: 'car',
     label: state.driving ? 'Exit the Blueberry' : 'Drive the Blueberry',
     x: car.position.x,
     z: car.position.z
   });
-  list.push({ type: 'office', label: 'Psych Office & Case Board', x: -34, z: 8.6 });
   return list;
 }
 
@@ -826,8 +1027,8 @@ function interact() {
     state.carSpeed = 0;
     audio.stopEngine();
     const exitPos = car.position.clone().add(new THREE.Vector3(2.4, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.rotation.y));
-    const safeX = world.isBlocked(exitPos.x, exitPos.z) ? car.position.x : exitPos.x;
-    const safeZ = world.isBlocked(exitPos.x, exitPos.z) ? car.position.z + 2.5 : exitPos.z;
+    const safeX = blocked(exitPos.x, exitPos.z) ? car.position.x : exitPos.x;
+    const safeZ = blocked(exitPos.x, exitPos.z) ? car.position.z + 2.5 : exitPos.z;
     shawnMesh.visible = true;
     gusMesh.visible = true;
     getActiveActor().position.set(safeX, 0, safeZ);
@@ -913,9 +1114,16 @@ function interact() {
     return;
   }
 
-  if (o.type === 'office') {
-    audio.playClick();
-    openBoard();
+  if (o.type === 'door') {
+    startDoor(o.ref.room);
+    return;
+  }
+  if (o.type === 'exit') {
+    startDoor(null);
+    return;
+  }
+  if (o.type === 'room') {
+    useRoomObject(o.ref);
     return;
   }
 
@@ -990,12 +1198,13 @@ function isAnyModalOpen() {
     !document.getElementById('helpOverlay').classList.contains('hidden') ||
     !document.getElementById('pauseOverlay').classList.contains('hidden') ||
     !document.getElementById('settingsOverlay').classList.contains('hidden') ||
+    !document.getElementById('choiceOverlay').classList.contains('hidden') ||
     (typeof interrogation !== 'undefined' && interrogation.isOpen)
   );
 }
 
 function closeAllModals() {
-  ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay'].forEach((id) => {
+  ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay', 'choiceOverlay'].forEach((id) => {
     document.getElementById(id).classList.add('hidden');
   });
 }
@@ -1010,6 +1219,10 @@ function openBoard() {
 function toggleAbility() {
   if (!state.started || state.dialogueOpen || state.driving || isAnyModalOpen()) {
     if (state.driving) showToast('Park the Blueberry first to use Vision / Super Sniffer!');
+    return;
+  }
+  if (state.inside) {
+    showToast(state.activeChar === 'shawn' ? 'Nothing to replay in here. Vision works at the scenes outside.' : 'Too much coffee smell in here. The Sniffer works outside.');
     return;
   }
   if (state.activeChar === 'shawn') {
@@ -1075,7 +1288,8 @@ function cycleTimeOfDay() {
 }
 
 // Gameplay actions are ignored while paused or before the case starts.
-const playable = () => state.started && !state.paused;
+const playable = () => state.started && !state.paused && !state.door;
+document.getElementById('choiceCancel').addEventListener('click', () => document.getElementById('choiceOverlay').classList.add('hidden'));
 
 input.on('interact', () => {
   if (!playable()) return;
@@ -1124,7 +1338,7 @@ input.on('back', () => {
     else interrogation.close('left');
     return;
   }
-  const overlayOpen = ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay'].some(
+  const overlayOpen = ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay', 'choiceOverlay'].some(
     (id) => !document.getElementById(id).classList.contains('hidden')
   );
   if (overlayOpen) closeAllModals();
@@ -1331,7 +1545,7 @@ const clock = new THREE.Clock();
 let elapsed = 0;
 
 function updateMovement(dt) {
-  if (!state.started || state.paused || state.dialogueOpen || isAnyModalOpen()) {
+  if (!state.started || state.paused || state.door || state.dialogueOpen || isAnyModalOpen()) {
     audio.updateEngine(false, 0);
     return;
   }
@@ -1372,7 +1586,7 @@ function updateMovement(dt) {
     }
 
     // Pier elevation
-    car.position.y = car.position.z < -33.5 && Math.abs(car.position.x) < 8.5 ? 0.24 : 0.04;
+    car.position.y = world.heightAt(car.position.x, car.position.z) + (car.position.z < -33.5 ? 0.02 : 0.04);
 
     // Wheel spin, steer, chassis lean & brake lights
     car.userData.wheels.forEach((w) => (w.rotation.x += state.carSpeed * dt * 2.1));
@@ -1412,8 +1626,8 @@ function updateMovement(dt) {
 
       const nx = actor.position.x + dir.x * speed * dt;
       const nz = actor.position.z + dir.z * speed * dt;
-      if (!world.isBlocked(nx, actor.position.z, 0.55)) actor.position.x = nx;
-      if (!world.isBlocked(actor.position.x, nz, 0.55)) actor.position.z = nz;
+      if (!blocked(nx, actor.position.z, 0.55)) actor.position.x = nx;
+      if (!blocked(actor.position.x, nz, 0.55)) actor.position.z = nz;
 
       const targetYaw = Math.atan2(dir.x, dir.z);
       let diff = targetYaw - actor.rotation.y;
@@ -1424,13 +1638,14 @@ function updateMovement(dt) {
       // Footstep audio
       state.stepTimer -= dt;
       if (state.stepTimer <= 0) {
-        const surf = actor.position.z < -34 && Math.abs(actor.position.x) < 9 ? 'wood' : actor.position.z < -28 ? 'sand' : 'concrete';
+        const room = roomOf(state.inside);
+        const surf = room ? room.surface : actor.position.y > 0.1 && actor.position.z < -33 ? 'wood' : actor.position.z < -28 ? 'sand' : 'concrete';
         audio.playStep(surf);
         state.stepTimer = input.held('sprint') ? 0.26 : 0.36;
       }
     }
 
-    actor.position.y = actor.position.z < -33.5 && Math.abs(actor.position.x) < 8.5 ? 0.22 : 0;
+    actor.position.y = groundY(actor.position.x, actor.position.z);
     animateCharacter(actor, dt, moveSpeed, elapsed);
 
     // Partner Follow AI
@@ -1444,13 +1659,13 @@ function updateMovement(dt) {
       pSpeed = Math.min(6.4, (dist - 1.8) * 3.0);
       const px = partner.position.x + toActor.x * pSpeed * dt;
       const pz = partner.position.z + toActor.z * pSpeed * dt;
-      if (!world.isBlocked(px, pz, 0.5)) {
+      if (!blocked(px, pz, 0.5)) {
         partner.position.x = px;
         partner.position.z = pz;
       }
       partner.rotation.y = Math.atan2(toActor.x, toActor.z);
     }
-    partner.position.y = partner.position.z < -33.5 && Math.abs(partner.position.x) < 8.5 ? 0.22 : 0;
+    partner.position.y = groundY(partner.position.x, partner.position.z);
     animateCharacter(partner, dt, pSpeed, elapsed);
   }
 }
@@ -1530,7 +1745,8 @@ function updateCamera() {
     state.camYaw += diff * 0.055;
   }
 
-  const dist = state.driving ? state.camDist * 1.18 : state.camDist;
+  const room = roomOf(state.inside);
+  const dist = room ? Math.min(state.camDist, 4.0) : state.driving ? state.camDist * 1.18 : state.camDist;
   const offset = new THREE.Vector3(
     Math.sin(state.camYaw) * Math.cos(state.camPitch) * dist,
     Math.sin(state.camPitch) * dist + 1.4,
@@ -1538,6 +1754,20 @@ function updateCamera() {
   );
 
   const desiredPos = target.position.clone().add(offset);
+  if (room) {
+    // Indoors: keep the camera inside the walls and under the ceiling, and in front of inner walls
+    room.clampCamera(desiredPos);
+    camLook.set(target.position.x, target.position.y + 1.3, target.position.z);
+    camRayDir.subVectors(desiredPos, camLook);
+    const len = camRayDir.length();
+    camRay.set(camLook, camRayDir.normalize());
+    camRay.far = len;
+    const wall = camRay.intersectObjects(room.occluders, false)[0];
+    if (wall) desiredPos.copy(camLook).addScaledVector(camRayDir, Math.max(0.6, wall.distance - 0.3));
+    camera.position.lerp(desiredPos, wall ? 0.4 : 0.2);
+    camera.lookAt(target.position.x, target.position.y + 1.3, target.position.z);
+    return;
+  }
   // Camera collision: if a building sits between the hero and the camera, pull the camera in front of it.
   camLook.set(target.position.x, target.position.y + 1.4, target.position.z);
   camRayDir.subVectors(desiredPos, camLook);
@@ -1562,8 +1792,10 @@ function animate() {
   dtCam = dt;
   elapsed += dt;
 
+  updateDoor(dt);
   updateMovement(dt);
   world.updateWorld(dt, elapsed, state.visionActive, state.snifferActive);
+  if (state.inside) roomOf(state.inside).update(dt, elapsed);
 
   // Subtle NPC idle breathing
   NPCS.forEach((n) => animateCharacter(n.mesh, dt, 0, elapsed));
@@ -1571,6 +1803,7 @@ function animate() {
   updateParticles(dt);
   updateCamera();
   atmosphere.update(dt, camera.position);
+  if (state.inside) renderer.toneMappingExposure = roomOf(state.inside).exposure;
   const actorPos = getActiveActor().position;
   vision.update(dt, elapsed, actorPos);
   if (vision.active) {
@@ -1603,7 +1836,9 @@ function animate() {
       {
         clues: CLUES,
         foundClues: state.foundClues,
-        npcs: NPCS,
+        npcs: NPCS.filter((n) => !n.room),
+        landmarks: world.landmarks,
+        inside: state.inside ? roomOf(state.inside).name : null,
         carPos: car.position,
         playerPos: activeActor.position,
         playerYaw: activeActor.rotation.y
@@ -1637,7 +1872,7 @@ watchContextLoss(canvas, {
 
 // Test hooks for headless screenshots (tools/render) and debugging. Only with ?debug=1.
 if (/[?&]debug=1/.test(location.search)) {
-  window.__psychDebug = { renderer, scene, vision, sniffer, notebook, toScreen, interrogation, corkboard, NPCS, renderBoard, computeRank, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
+  window.__psychDebug = { renderer, scene, vision, sniffer, notebook, toScreen, interrogation, corkboard, NPCS, renderBoard, computeRank, interiors, moveInside, moveOutside, startDoor, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
 }
 
 updateHUD();

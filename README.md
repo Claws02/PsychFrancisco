@@ -11,6 +11,7 @@ A full-featured, stylized 3D open-world browser detective game inspired by *Psyc
 - **Unique Partner Abilities (`V`)**:
   - **Shawn's 3D Hyper-Observant Vision**: Shifts the 3D scene into a stylized focus mode with pulsing golden beacons on micro-clues and unlocks the **Memory Reconstruction Archive (`R`)**.
   - **Gus's Super Sniffer & Research Mode**: Reveals glowing 3D scent trails (sandalwood cologne, wet velvet, diesel residue) and unlocks unique pharmaceutical/financial clue insights.
+- **Districts and interiors**: Stearns Wharf, the Marina with walkable docks and moored boats, West Beach with a lifeguard tower, State Street shops, a Lighthouse overlook hill with a sweeping beam at night, the S.B.P.D. plaza. Walk up to a door and press `E` to step inside the **Psych office** (case board wall, pineapple shelf), the **S.B.P.D. bullpen** (Chief Vick's office, interrogation room) or the **Harbor Breeze Cafe**.
 - **Drivable Blueberry (2002 Toyota Echo)**: Arcade driving physics, steering/spinning wheels, brake lights, automatic dusk headlights, handbrake drift (`SPACE`), and horn (`H`).
 - **Complete Playable Episode — *The Wharf of Wall Street***:
   - 6 physical 3D clues across Stearns Wharf, Harbor Breeze Cafe, and S.B.P.D.

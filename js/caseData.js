@@ -405,15 +405,21 @@ export const INTERROGATIONS = {
 
 // Where everyone stands for the reveal outside S.B.P.D., and the camera cuts.
 export const REVEAL_STAGE = {
-  // Front apron of the S.B.P.D. (building front wall at z = 6, State St starts at z = 9.6).
-  // Rotation: 0 faces +z (the street); -PI/2 faces -x (toward the officers).
-  shawn: [42.4, 8.2, -1.75],
-  gus: [43.4, 9.0, -1.9],
-  victor: [45.6, 7.2, -1.3],
+  // Staged inside the S.B.P.D. bullpen (room coordinates; door on +z). Each entry: [x, z, yaw];
+  // yaw 0 faces +z (the door), PI/2 faces +x.
+  room: 'sbpd',
+  cast: {
+    shawn: [2.2, 1.6, 1.57],
+    gus: [1.3, 2.9, 1.2],
+    vick: [5.0, 0.2, -1.9],
+    juliet: [4.4, -0.9, -1.35],
+    lassie: [6.1, -0.6, -1.75],
+    victor: [6.8, 2.4, -1.95]
+  },
   shots: [
-    { pos: [42.2, 3.0, 15.0], look: [42.2, 1.3, 7.6] }, // wide on the station steps
-    { pos: [41.6, 1.8, 9.6], look: [39.4, 1.6, 7.4] }, // Chief Vick close
-    { pos: [39.8, 1.8, 10.0], look: [42.4, 1.7, 8.2] }, // Shawn close (psychic pose)
-    { pos: [43.2, 1.9, 9.8], look: [45.6, 1.6, 7.2] } // Victor reaction
+    { pos: [3.8, 2.6, 6.0], look: [4.0, 1.1, 0.8] }, // wide on the bullpen
+    { pos: [2.6, 1.75, 2.5], look: [5.0, 1.6, 0.2] }, // Chief Vick close
+    { pos: [4.4, 1.75, 2.9], look: [2.2, 1.65, 1.6] }, // Shawn close (psychic pose)
+    { pos: [4.1, 1.8, 3.7], look: [6.8, 1.6, 2.4] } // Victor reaction
   ]
 };

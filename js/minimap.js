@@ -9,8 +9,8 @@ export class MiniMapRenderer {
   }
 
   worldToMap(x, z, w, h) {
-    // World bounds: x in [-72, 72], z in [-72, 34]
-    const nx = (x + 72) / 144;
+    // World bounds: x in [-100, 104], z in [-72, 34]
+    const nx = (x + 100) / 204;
     const nz = (z + 72) / 106;
     return { x: nx * w, y: nz * h };
   }
@@ -26,6 +26,19 @@ export class MiniMapRenderer {
 
   renderToCanvas(ctx, w, h, state, time, detailed) {
     ctx.clearRect(0, 0, w, h);
+    if (state.inside) {
+      // Indoors: a simple card instead of the city
+      ctx.fillStyle = '#1c2a33';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#f4c84a';
+      ctx.textAlign = 'center';
+      ctx.font = `bold ${detailed ? 18 : 11}px DM Sans, sans-serif`;
+      ctx.fillText(state.inside.toUpperCase(), w / 2, h / 2 - 4);
+      ctx.fillStyle = '#f6f1e7';
+      ctx.font = `${detailed ? 13 : 9}px DM Sans, sans-serif`;
+      ctx.fillText('Indoors · exit by the door', w / 2, h / 2 + (detailed ? 18 : 11));
+      return;
+    }
 
     // Base land
     ctx.fillStyle = '#87b093';
@@ -47,16 +60,40 @@ export class MiniMapRenderer {
     ctx.fillStyle = '#9c7751';
     ctx.fillRect(pierTL.x, pierTL.y, pierBR.x - pierTL.x, pierBR.y - pierTL.y);
 
+    // Marina docks and the breakwater
+    ctx.fillStyle = '#9c7751';
+    [[-92, -44.2, -64, -41.8], [-88.65, -53, -87.35, -44], [-80.65, -53, -79.35, -44], [-72.65, -53, -71.35, -44]].forEach(([x0, z0, x1, z1]) => {
+      const a = this.worldToMap(x0, z0, w, h);
+      const b = this.worldToMap(x1, z1, w, h);
+      ctx.fillRect(a.x, a.y, Math.max(1, b.x - a.x), Math.max(1, b.y - a.y));
+    });
+    ctx.fillStyle = '#7d7468';
+    const bw0 = this.worldToMap(-100, -59, w, h);
+    const bw1 = this.worldToMap(-62, -57, w, h);
+    ctx.fillRect(bw0.x, bw0.y, bw1.x - bw0.x, Math.max(1.5, bw1.y - bw0.y));
+
+    // Lighthouse hill
+    const hc = this.worldToMap(88, 2, w, h);
+    const hr = (14 / 204) * w;
+    ctx.fillStyle = '#6f9a7c';
+    ctx.beginPath();
+    ctx.ellipse(hc.x, hc.y, hr, (14 / 106) * h, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f6f1e7';
+    ctx.beginPath();
+    ctx.arc(hc.x, hc.y, detailed ? 3.5 : 2, 0, Math.PI * 2);
+    ctx.fill();
+
     // Roads
     ctx.fillStyle = '#47565e';
     // Cabrillo Blvd (z = -22, width 8)
-    const r1a = this.worldToMap(-68, -26, w, h);
-    const r1b = this.worldToMap(68, -18, w, h);
+    const r1a = this.worldToMap(-77.5, -26, w, h);
+    const r1b = this.worldToMap(77.5, -18, w, h);
     ctx.fillRect(r1a.x, r1a.y, r1b.x - r1a.x, r1b.y - r1a.y);
 
     // State Street (z = 14, width 9)
-    const r2a = this.worldToMap(-68, 9.5, w, h);
-    const r2b = this.worldToMap(68, 18.5, w, h);
+    const r2a = this.worldToMap(-77.5, 9.6, w, h);
+    const r2b = this.worldToMap(77.5, 18.4, w, h);
     ctx.fillRect(r2a.x, r2a.y, r2b.x - r2a.x, r2b.y - r2a.y);
 
     // Cross streets (x = -18 and x = 26)
@@ -71,7 +108,8 @@ export class MiniMapRenderer {
       { label: 'PSYCH', x: -34, z: 3, bw: 12, bd: 9, color: '#f4c84a' },
       { label: 'S.B.P.D.', x: 42, z: 1, bw: 13, bd: 10, color: '#4699c9' },
       { label: 'CAFE', x: -24, z: -31, bw: 10, bd: 6, color: '#ef765e' },
-      { label: 'PIER', x: 0, z: -53, bw: 0, bd: 0, color: '#f6f1e7' }
+      { label: 'PIER', x: 0, z: -53, bw: 0, bd: 0, color: '#f6f1e7' },
+      ...(state.landmarks || []).map((l) => ({ ...l, bw: 0, bd: 0 }))
     ];
 
     landmarks.forEach((lm) => {

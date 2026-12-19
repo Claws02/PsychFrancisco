@@ -76,7 +76,7 @@ export function createInterrogation({ scene, camera, audio, settings, onCaught, 
     ui.stress.style.width = `${Math.round(st.stress * 100)}%`;
   }
 
-  function frame(npc) {
+  function frame(npc, gap = 1.7) {
     // Over-the-shoulder two-shot. The hero steps in on the side they approached from and faces the
     // suspect; the suspect turns to face the hero; the camera sits behind and beside the hero.
     const p = npc.mesh.position;
@@ -86,7 +86,7 @@ export function createInterrogation({ scene, camera, audio, settings, onCaught, 
     if (hero) {
       const d = new THREE.Vector3(hero.position.x - p.x, 0, hero.position.z - p.z);
       if (d.lengthSq() > 0.01) dir.copy(d.normalize());
-      hero.position.set(p.x + dir.x * 1.7, hero.position.y, p.z + dir.z * 1.7);
+      hero.position.set(p.x + dir.x * gap, hero.position.y, p.z + dir.z * gap);
       hero.rotation.y = Math.atan2(-dir.x, -dir.z);
       resetPose(hero);
     }
@@ -94,11 +94,11 @@ export function createInterrogation({ scene, camera, audio, settings, onCaught, 
     npc.mesh.rotation.y = Math.atan2(dir.x, dir.z);
     resetPose(npc.mesh);
     const side = new THREE.Vector3(dir.z, 0, -dir.x);
-    st.shot.pos.copy(p).addScaledVector(dir, 3.3).addScaledVector(side, 1.3).setY(p.y + 1.85);
+    st.shot.pos.copy(p).addScaledVector(dir, Math.max(3.3, gap + 1.4)).addScaledVector(side, 1.3).setY(p.y + 1.85);
     st.shot.look.copy(p).setY(p.y + 1.5).addScaledVector(side, 0.15);
   }
 
-  function open(npc, data) {
+  function open(npc, data, opts = {}) {
     st.open = true;
     st.npc = npc;
     st.data = data;
@@ -107,7 +107,10 @@ export function createInterrogation({ scene, camera, audio, settings, onCaught, 
     st.stress = 0.15;
     st.gusUsed = false;
     st.pressed = new Set();
-    frame(npc);
+    // Sweat drops live in the suspect's current scene (outdoors or an interior)
+    const host = npc.mesh.parent || scene;
+    drops.forEach((d) => d.s.parent !== host && host.add(d.s));
+    frame(npc, opts.gap);
     ui.name.textContent = data.name;
     ui.role.textContent = npc.role || '';
     ui.avatar.textContent = npc.avatar || '?';

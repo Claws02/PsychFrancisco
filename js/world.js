@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as TX from './textures.js';
 import { createOceanMaterial, createSkyMaterial } from './shaders.js';
 import { QUALITY } from './settings.js';
+import { buildDistricts, hillHeight, onDock } from './districts.js';
 
 const mat = (color, roughness = 0.88, metalness = 0.04) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -145,6 +146,9 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     ctx.strokeRect(8, 8, 496, 112);
     ctx.fillStyle = fg;
     ctx.font = '900 66px "Barlow Condensed", Arial, sans-serif';
+    // Shrink long names so they always fit inside the frame
+    const tw = ctx.measureText(text).width;
+    if (tw > 460) ctx.font = `900 ${Math.floor((66 * 460) / tw)}px "Barlow Condensed", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 256, 66);
@@ -739,15 +743,18 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     animated.pineappleProps.set(p.id, { group: g, baseY, collected: false });
   });
 
+  // Phase 5 districts: West Beach, Marina, Lighthouse hill, State Street storefronts, S.B.P.D. plaza
+  const districts = buildDistricts({ scene, addBox, addCyl, mat, mats, tmat, TX, TS, inst, colliders, occluders, makeSign, quality });
+
   // Build every instanced batch now that all props are placed
   const instanced = inst.build();
 
   // Collision: world bounds + ocean edge + spatial grid of building/prop boxes
   const gridHit = createCollisionGrid(colliders, 8);
   const isBlocked = (x, z, radius = 0.65) => {
-    if (x < -68 || x > 68 || z < -64.5 || z > 30) return true;
-    // Ocean boundary (allow walking/driving onto Stearns Wharf pier x in [-7.8, 7.8])
-    if (z < -38.5 && (x < -7.7 || x > 7.7)) return true;
+    if (x < -96 || x > 100 || z < -64.5 || z > 30) return true;
+    // Ocean boundary (allow walking/driving onto Stearns Wharf pier x in [-7.8, 7.8] and the marina docks)
+    if (z < -38.5 && (x < -7.7 || x > 7.7) && !onDock(x, z)) return true;
     return gridHit(x, z, radius);
   };
 
@@ -758,6 +765,14 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     animated.lampLights.forEach((l) => (l.pt.intensity = lamps * 1.6));
     mats.window.emissiveIntensity = windows * 0.95;
     signMats.forEach((m) => (m.emissiveIntensity = 0.25 + lamps * 0.3));
+    districts.setNight(lamps);
+  };
+
+  // Ground height under a point: wharf and marina deck planks, the lighthouse hill, else 0
+  const heightAt = (x, z) => {
+    if (z < -33.5 && Math.abs(x) < 8.5) return 0.22;
+    if (z < -38.4 && onDock(x, z)) return 0.22;
+    return hillHeight(x, z);
   };
 
   // Scratch objects for per-frame instance updates
@@ -769,6 +784,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
 
   // Per-frame environment animation
   const updateWorld = (dt, elapsed, visionActive, snifferActive) => {
+    districts.animate(dt, elapsed);
     // Palm sway: rewrite each frond's matrix around its crown
     const F = animated.fronds;
     let k = 0;
@@ -849,5 +865,5 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     });
   };
 
-  return { isBlocked, updateWorld, animated, sky, ocean, setLighting, instanced, occluders, colliderCount: colliders.length };
+  return { isBlocked, heightAt, updateWorld, animated, sky, ocean, setLighting, instanced, occluders, landmarks: districts.landmarks, colliderCount: colliders.length };
 }

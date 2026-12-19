@@ -9,8 +9,8 @@ Status key: ✅ merged-ready (PR open) · ⏳ next · ○ planned
 | 2 | Visuals: canvas PBR textures, GLSL ocean with foam + depth colour, sky dome with sun/moon/clouds, 4 time-of-day states with smooth transitions + streetlights/windows/headlights, EffectComposer (bloom + vision vignette/chromatic aberration) on the quality toggle, InstancedMesh props, spatial-grid collision | 1 | ✅ PR #2 |
 | 3 | Shawn's Vision (freeze-frame zoom, desaturate, holographic memory echoes, 2:10–2:25 PM timeline scrubber, raycast micro-clues, Polaroid snapshots) and Gus's Sniffer (3D ribbon scent trails by scent type, Gus-only deductions) | 3 | ✅ PR #3 |
 | 4 | Drag-and-drop corkboard with live Polaroids and SVG red string; interrogation two-shot (Question / Press / Present evidence, nervous tells, Gus lines); theatrical reveal with camera cuts and S+ to C rank | 4 | ✅ PR #4 |
-| 5 | Districts: Stearns Wharf, Marina + slips, West Beach + lifeguard tower, Harbor Breeze Cafe, State Street, Lighthouse overlook hill, Psych Agency, S.B.P.D. Interiors by door fade: Psych office, S.B.P.D. bullpen + interrogation room, cafe | 2 | ⏳ |
-| 6 | Episodes 02 and 03, filing-cabinet episode select with per-episode saves, 15 golden pineapples + shelf, Blueberry checkpoint runs and smoothie deliveries with local best times, context banter; dialogue moved to `{cast}` templates | 5 | ○ |
+| 5 | Districts: Stearns Wharf, Marina + slips, West Beach + lifeguard tower, Harbor Breeze Cafe, State Street, Lighthouse overlook hill, Psych Agency, S.B.P.D. Interiors by door fade: Psych office, S.B.P.D. bullpen + interrogation room, cafe | 2 | ✅ PR #5 |
+| 6 | Episodes 02 and 03, filing-cabinet episode select with per-episode saves, 15 golden pineapples + shelf, Blueberry checkpoint runs and smoothie deliveries with local best times, context banter; dialogue moved to `{cast}` templates | 5 | ⏳ |
 | 7 | Blueberry: suspension tilt, skid marks, drift smoke, reverse/brake/headlights, 3-station procedural radio (Q). City AI: pedestrians that sidestep, joggers, gulls, sailboats, patrol cruisers with lightbars | 6 | ○ |
 | 8 | Adaptive music stems (explore / cruise / focus / interrogation / reveal), surface footsteps, surf, gulls, engine revs, shutter; final baseline audit; release zip | 7, 8 | ○ |
 
@@ -75,3 +75,17 @@ Done:
 Next (phase 5): districts and interiors. The reveal moves into the S.B.P.D. bullpen and interrogations into the interrogation room once those exist.
 
 Follow-ups noticed: the S.B.P.D. front apron is grass (phase 5 gives it a plaza and steps); the reveal's last choice step re-uses the Shawn close-up.
+
+### Phase 5: Districts and interiors (Dec 19, 2026)
+Done:
+- `js/districts.js`: West Beach (lifeguard tower, volleyball court, fire ring), the Marina (walkable main dock, gangway and three finger slips over the water, four bobbing boats, a boulder breakwater, harbor office), the Lighthouse overlook hill east of town (smooth hill you can walk up, stone steps, lighthouse with a lantern that glows and a soft sweeping beam after dusk, overlook railing, benches, telescope), six State Street storefronts with awnings and signs, and the S.B.P.D. plaza with a waving flag. World bounds grew to x −96 … 100. Long signs now shrink to fit.
+- `world.heightAt(x, z)` gives the ground height (wharf and dock planks, the hill); characters, partner and the Blueberry use it.
+- `js/interiors.js`: the Psych office (desks, couch, a case-board wall that opens the corkboard, a 15-spot pineapple shelf that fills as you find them, fan, blinds), the S.B.P.D. bullpen (desks, Chief Vick's glass office, evidence lockers, and an interrogation room with a one-way mirror) and the Harbor Breeze Cafe (counter, espresso machine with steam, menu board, barista, tables). Each is its own scene with its own lights, so the ocean and sky cost nothing indoors (about 100–200 draw calls inside vs 230–520 outside).
+- Doors: press E at the Psych, S.B.P.D. or cafe door; the screen fades, the pair step inside, and E at the door leads back out. Indoors the camera stays inside the room with a wider lens; Vision and Sniffer stay outside.
+- The officers now work inside the bullpen. The reveal plays there with four camera cuts, and Victor is walked in for it.
+- Interrogation room: E at the table lets you bring in Victor, Marina or Sal; they go back to where you found them after.
+- Smoke test `scenarios/districts.mjs`: 24 checks (dock walkable, hill height, doors in and out, walls, case board, shelf, interrogation room borrow and return, reveal inside).
+
+Next (phase 6): episodes 02 and 03, the filing-cabinet episode select, 15 pineapples across episodes for the shelf, Blueberry challenges and smoothie deliveries from the cafe, banter.
+
+Follow-ups noticed: draw calls outdoors rose about 25% with the new districts (many one-off props); worth instancing more of them in phase 8. Suspects stand during interrogations (no sitting pose yet).

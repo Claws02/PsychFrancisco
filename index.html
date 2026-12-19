@@ -366,7 +366,7 @@
       <div class="help-grid">
         <div><kbd>W A S D</kbd><b>Move / Drive</b><small>Walk Santa Barbara or cruise &amp; drift in the Blueberry.</small></div>
         <div><kbd>Mouse</kbd><b>Orbit &amp; Zoom</b><small>Click-drag to orbit camera, scroll wheel to zoom.</small></div>
-        <div><kbd>E</kbd><b>Interact</b><small>Examine clues, grab pineapples, enter the car. Near Victor, Marina or Sal it starts an interrogation: Question, Press, or Present Evidence to catch a lie.</small></div>
+        <div><kbd>E</kbd><b>Interact</b><small>Examine clues, grab pineapples, enter the car, go through doors (Psych office, S.B.P.D., cafe). Near Victor, Marina or Sal it starts an interrogation: Question, Press, or Present Evidence to catch a lie.</small></div>
         <div><kbd>V</kbd><b>Special Ability</b><small>Shawn's Vision replays 2:10–2:25 as holograms; tap a glint to snap a Polaroid. Gus's Super Sniffer shows scent ribbons to follow.</small></div>
         <div><kbd>TAB</kbd><b>Switch Partner</b><small>Swap between Shawn &amp; Gus anytime—your partner follows automatically.</small></div>
         <div><kbd>B</kbd><b>Evidence Board</b><small>Drag one Polaroid onto another (or tap two) to tie red string. Solve the 3 core theories to unlock the Psychic Reveal.</small></div>
@@ -383,6 +383,19 @@
     </div>
 
     <!-- Pause Menu -->
+    <!-- Chooser (interrogation room: who to bring in) -->
+    <div id="choiceOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="choiceTitle">
+      <div class="menu-modal panel">
+        <div class="eyebrow" id="choiceEyebrow">INTERROGATION ROOM</div>
+        <h2 id="choiceTitle">Who do you bring in?</h2>
+        <div class="menu-list" id="choiceList"></div>
+        <button id="choiceCancel" class="choice-cancel">NOT NOW</button>
+      </div>
+    </div>
+
+    <!-- Door fade between outdoors and interiors -->
+    <div id="doorFade" class="door-fade" aria-hidden="true"></div>
+
     <div id="pauseOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <div class="menu-modal panel">
         <div class="eyebrow">CASE ON HOLD</div>

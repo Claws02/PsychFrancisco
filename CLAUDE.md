@@ -24,7 +24,9 @@ Fan-made 3D detective game. Three.js r160 from a pinned CDN, vanilla ES modules,
 | `js/input.js` | Keyboard + touch joystick/buttons + Gamepad API, as named actions and `move`/`look`/`throttle` |
 | `js/menus.js` | Pause menu and Settings panel |
 | `js/cast.js` | Names, roles, portrait letters, `{token}` text templating |
-| `js/world.js` | Santa Barbara scene build, instancing, grid collision (`isBlocked`), camera occluders, night lighting hook, per-frame world animation |
+| `js/world.js` | Santa Barbara scene build, instancing, grid collision (`isBlocked`), ground height (`heightAt`), camera occluders, night lighting hook, per-frame world animation |
+| `js/districts.js` | Phase 5 districts: West Beach, Marina docks + slips, Lighthouse hill (`hillHeight`), State St storefronts, S.B.P.D. plaza |
+| `js/interiors.js` | Interior rooms (own scenes): Psych office, S.B.P.D. bullpen + interrogation room, Harbor Breeze Cafe; door triggers |
 | `js/textures.js` | Procedural canvas textures (stucco, terracotta, planks, asphalt, sand, grass, concrete, fronds, window glow) |
 | `js/shaders.js` | GLSL: Gerstner ocean, sky dome (sun, moon, stars, clouds), Vision/Sniffer screen grade |
 | `js/atmosphere.js` | Real-time clock blending Morning / Golden Afternoon / Sunset / Coastal Night |

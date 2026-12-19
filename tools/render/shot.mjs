@@ -154,6 +154,7 @@ for (const p of plan) {
   const dbg = window.__psychDebug;
   try {
     if (p.hour !== undefined) dbg.atmosphere.setHour(p.hour);
+    if (p.room !== undefined) (p.room ? dbg.moveInside(p.room) : dbg.moveOutside());
     if (p.teleport) dbg.getActiveActor().position.set(...p.teleport);
     if (p.yaw !== undefined) dbg.state.camYaw = p.yaw;
     if (p.pitch !== undefined) dbg.state.camPitch = p.pitch;
@@ -165,7 +166,7 @@ for (const p of plan) {
       const r = dbg.renderer;
       r.info.autoReset = false;
       r.info.reset();
-      r.render(dbg.scene, dbg.camera);
+      r.render(dbg.state.inside ? dbg.interiors.rooms[dbg.state.inside].scene : dbg.scene, dbg.camera);
       stats.push({ at: p.stats, calls: r.info.render.calls, triangles: r.info.render.triangles, geometries: r.info.memory.geometries, textures: r.info.memory.textures, programs: r.info.programs.length });
       r.info.autoReset = true;
     }
