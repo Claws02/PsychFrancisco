@@ -1,6 +1,6 @@
-// Complete Case 01: "The Wharf of Wall Street"
+// Episode 01: "The Wharf of Wall Street"
 // 6 physical 3D clues, 5 hidden Golden Pineapples, 3 Red-String Deductions,
-// 6 interactive NPCs, and a 3-stage Psychic Reveal Confrontation.
+// 3 suspects with interrogations, and a 3-stage Psychic Reveal Confrontation.
 
 export const CLUES = [
   {
@@ -300,4 +300,166 @@ export const SCENT_TRAILS = [
     id: 'trail_seasalt', scent: 'seasalt', leadsTo: 'footprint', endLabel: 'the end of the pier',
     points: [[0.8, -64.6], [0.8, -62.6], [0.8, -60.6]]
   }
+];
+
+// ---------------------------------------------------------------------------
+// Phase 4: corkboard bonus theories, interrogations, reveal staging
+// ---------------------------------------------------------------------------
+// Card ids on the corkboard: clue:<id>, micro:<id>, event:<index>, trail:<id>, suspect:<id>.
+// The three core DEDUCTIONS above still unlock the reveal; bonus theories raise the detective rank.
+export const BONUS_DEDUCTIONS = [
+  {
+    id: 'alibi_hole',
+    title: 'THE 12-MINUTE HOLE',
+    pair: ['clue:logbook', 'event:1'],
+    summary: 'Victor swore he was on a call at the cafe from 2:10 to 2:25, but the reconstruction puts him on the promenade at 2:12, right as the dinghy left Slip 4B.'
+  },
+  {
+    id: 'cold_espresso',
+    title: 'NEVER DRANK A SIP',
+    pair: ['micro:mc_cup', 'clue:receipt'],
+    summary: 'A full, stone-cold espresso next to the insurance rider: Victor parked his “alibi” at the table and walked away within a minute.'
+  },
+  {
+    id: 'sandalwood_trail',
+    title: 'FOLLOW THE SANDALWOOD',
+    pair: ['trail:trail_cologne', 'micro:mc_glove'],
+    summary: 'Gus tracked the sandalwood from Victor’s cafe seat to the pier, and the sandy velvet glove carries the same scent. One man, one route.'
+  }
+];
+
+// Suspect interrogations. A statement with `lie: true` is caught by presenting any card in `caughtBy`.
+// `press` gives more detail (and a nervous tell); `truth` replaces the statement once the lie is caught.
+export const INTERROGATIONS = {
+  victor: {
+    name: 'VICTOR STERLING',
+    intro: 'Make it quick. My necklace is gone and my lawyers bill by the minute.',
+    statements: [
+      {
+        id: 'v_call',
+        text: 'I was on a conference call at Harbor Breeze from 2:10 until the alarms went off.',
+        lie: true,
+        press: 'A long call. With… London. They’re very thorough in London.',
+        caughtBy: ['clue:logbook', 'event:1', 'micro:mc_cup'],
+        truth: 'Fine! I stepped away for a few minutes. To stretch. Along the… pier.'
+      },
+      {
+        id: 'v_boat',
+        text: 'I haven’t been near the marina in weeks. I don’t even like boats.',
+        lie: true,
+        press: 'Boats are loud and they smell like diesel. Why would I own one?',
+        caughtBy: ['clue:keyfob', 'trail:trail_diesel'],
+        truth: 'The tender in Slip 4B is in my name. My accountant handles it. Mostly.'
+      },
+      {
+        id: 'v_insured',
+        text: 'The insurance? Routine paperwork. I update every policy before an exhibition.',
+        lie: true,
+        press: 'Doubling the theft payout two days before is… routine. For prudent people.',
+        caughtBy: ['clue:receipt'],
+        truth: 'The fund had a rough quarter. Five hundred thousand would have bought us time.'
+      },
+      { id: 'v_cologne', text: 'This? Tahitian sandalwood. A gentleman should smell like success.', lie: false, press: 'Four hundred dollars an ounce, if you must know.' }
+    ],
+    gusLines: [
+      'That sandalwood has a sillage you can track across a pier. I would know, I can track a churro across a county.',
+      'Mr. Sterling, did you hear about Pluto? That’s messed up. Also messed up: lying to two detectives.'
+    ],
+    outro: 'I’m not saying another word without my attorney.'
+  },
+  marina: {
+    name: 'MARINA VANCE',
+    intro: 'I already told Detective Lassiter everything! Am I in trouble?',
+    statements: [
+      { id: 'm_jacket', text: 'I saw a blue jacket by the west railing a little after 2:15.', lie: false, press: 'Cobalt, really bright. Velvet, maybe? It caught the sun.' },
+      {
+        id: 'm_left',
+        text: 'I left the pier right after that and didn’t see anything else.',
+        lie: true,
+        press: 'I mean… I was on my break. I was not on my phone. Much.',
+        caughtBy: ['event:5', 'micro:mc_ladder'],
+        truth: 'Okay, I stayed. Someone climbed up the end ladder, soaking wet. I thought I’d be blamed.'
+      }
+    ],
+    gusLines: ['Ma’am, your hands are shaking. That’s either nerves or about four espressos. I’m a pharmaceutical rep, I notice these things.'],
+    outro: 'Can I go back to the gallery now?'
+  },
+  sal: {
+    name: 'CAPTAIN SAL',
+    intro: 'Forty years on this wharf. Ask your questions.',
+    statements: [
+      { id: 's_dinghy', text: 'Unlit dinghy slid under the pilings around 2:15. No running lights. Amateur.', lie: false, press: 'High tide. You can only tuck a boat under there when the water’s up.' },
+      {
+        id: 's_nothing',
+        text: 'Didn’t see who was in it. My eyes aren’t what they were.',
+        lie: true,
+        press: 'Could’ve been anybody. Fella in a nice suit, maybe. Don’t quote me.',
+        caughtBy: ['micro:mc_tide', 'event:3'],
+        truth: 'It was Sterling’s kid driver, the one who parks his tender. He waved at me. Fella in the suit lowered a box down.'
+      }
+    ],
+    gusLines: ['Captain, you smell like bait and regret. Mostly bait.'],
+    outro: 'Tide’s turning. I’ve got lines to check.'
+  }
+};
+
+// Where everyone stands for the reveal outside S.B.P.D., and the camera cuts.
+export const REVEAL_STAGE = {
+  // Staged inside the S.B.P.D. bullpen (room coordinates; door on +z). Each entry: [x, z, yaw];
+  // yaw 0 faces +z (the door), PI/2 faces +x.
+  room: 'sbpd',
+  cast: {
+    shawn: [2.2, 1.6, 1.57],
+    gus: [1.3, 2.9, 1.2],
+    vick: [5.0, 0.2, -1.9],
+    juliet: [4.4, -0.9, -1.35],
+    lassie: [6.1, -0.6, -1.75],
+    culprit: [6.8, 2.4, -1.95]
+  },
+  shots: [
+    { pos: [3.8, 2.6, 6.0], look: [4.0, 1.1, 0.8] }, // wide on the bullpen
+    { pos: [2.6, 1.75, 2.5], look: [5.0, 1.6, 0.2] }, // Chief Vick close
+    { pos: [4.4, 1.75, 2.9], look: [2.2, 1.65, 1.6] }, // Shawn close (psychic pose)
+    { pos: [4.1, 1.8, 3.7], look: [6.8, 1.6, 2.4] } // Victor reaction
+  ]
+};
+
+// ---------------------------------------------------------------------------
+// Phase 6: episode metadata, suspects on the map and officer lines
+// ---------------------------------------------------------------------------
+// Text may use {cast} tokens ({shawn}, {gus}, {vick.name}); main.js resolves them with castText().
+export const META = {
+  id: 'ep1',
+  number: '01',
+  title: 'The Wharf of Wall Street',
+  logline: 'A $250,000 emerald necklace vanished from Stearns Wharf in broad daylight. Chief Vick wants answers before the press arrives.',
+  startHour: 15.5,
+  start: { x: -4, z: -26.6 },
+  culprit: 'victor',
+  suspects: ['victor', 'marina', 'sal'],
+  intro: [
+    { who: 'gus', text: '{shawn}, Chief Vick just called. A $250,000 emerald necklace vanished from Stearns Wharf! Please, let’s actually inspect the clues before you start waving your hands at your temple.' },
+    { who: 'shawn', text: 'Relax, {gus}! We’ve got the Blueberry right here, my Vision (V) is razor sharp, and your Super Sniffer (TAB then V) is practically a superpower. Let’s hit the pier!' }
+  ],
+  vickBrief: 'A $250,000 emerald necklace vanished from Stearns Wharf.',
+  vickSolved: 'Excellent work on the Sterling case, gentlemen. Enjoy the Santa Barbara sunshine, and try not to invoice us for smoothies.',
+  lines: {
+    lassie: {
+      before: 'Stay off my crime scene, Spencer! Obviously the gallery assistant took the emeralds, and no, you cannot read the harbor dispatch sheet I left on my cruiser hood!',
+      after: 'Don’t get smug, Spencer. I was ten seconds away from pulling Sterling’s insurance records myself.'
+    },
+    juliet: {
+      before: 'Hi {shawn}, hi {gus}! Keep an eye on the sand right under the pier and the Harbor Breeze Cafe. Victor Sterling was pacing over there right after the gala.',
+      after: 'That Tahitian sandalwood callout was brilliant, {gus}! Seriously, how do you know every cologne ever made?'
+    }
+  },
+  culpritSolvedLine: 'I have nothing to say to you. My attorney is on his way.',
+  victory: 'Victor Sterling is in S.B.P.D. custody and the emerald necklace was recovered from Slip #4B.'
+};
+
+// Suspects and witnesses placed in the world for this episode (officers live in the S.B.P.D. bullpen)
+export const NPCS = [
+  { id: 'marina', x: 2.5, z: -46.5, rotY: -0.4, look: { shirt: '#d96b59', pants: '#2b3947', skin: '#d8a484', hair: '#4a2b20' } },
+  { id: 'sal', x: -4.8, z: -38.8, rotY: 0.6, look: { shirt: '#e6b84c', pants: '#2f4b5e', skin: '#c98e68', hair: '#c9c9c9', hat: '#2c4f63' } },
+  { id: 'victor', x: -22.5, z: -26.2, rotY: 0.25, look: { shirt: '#f5f5f5', jacket: '#2552a8', tie: '#f4c84a', pants: '#1e2736', skin: '#dfae8c', hair: '#4a433d' } }
 ];

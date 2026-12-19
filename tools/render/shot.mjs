@@ -40,7 +40,7 @@ fs.mkdirSync(path.join(work, 'node_modules'), { recursive: true });
 fs.symlinkSync(path.join(here, 'node_modules/three'), path.join(work, 'node_modules/three'));
 
 const html = fs.readFileSync(path.join(work, 'index.html'), 'utf8');
-const dom = new JSDOM(html, { url: 'http://localhost/?debug=1', pretendToBeVisual: true });
+const dom = new JSDOM(html, { url: 'http://localhost/?debug=1' + (process.env.URLQ || ''), pretendToBeVisual: true });
 const { window } = dom;
 const g = globalThis;
 for (const k of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLCanvasElement', 'Element', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'CustomEvent', 'getComputedStyle', 'DOMParser', 'Image', 'HTMLImageElement', 'localStorage', 'location', 'HTMLInputElement']) {
@@ -148,21 +148,27 @@ const plan = JSON.parse(process.env.PLAN || '[]');
 if (!plan.length) plan.push({ name: 'title', frames: 4 });
 for (const p of plan) {
   if (p.click) window.document.getElementById(p.click)?.click();
+  if (p.down) [].concat(p.down).forEach((k) => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: k })));
+  if (p.up) [].concat(p.up).forEach((k) => window.dispatchEvent(new window.KeyboardEvent('keyup', { key: k })));
+  if (p.clickSel) window.document.querySelector(p.clickSel)?.click();
   if (p.key) { window.dispatchEvent(new window.KeyboardEvent('keydown', { key: p.key })); step(1); window.dispatchEvent(new window.KeyboardEvent('keyup', { key: p.key })); }
   // Declarative steps (no eval): hour, teleport [x,y,z], yaw, pitch, state {key: value}, stats
   const dbg = window.__psychDebug;
   try {
     if (p.hour !== undefined) dbg.atmosphere.setHour(p.hour);
+    if (p.room !== undefined) (p.room ? dbg.moveInside(p.room) : dbg.moveOutside());
     if (p.teleport) dbg.getActiveActor().position.set(...p.teleport);
     if (p.yaw !== undefined) dbg.state.camYaw = p.yaw;
     if (p.pitch !== undefined) dbg.state.camPitch = p.pitch;
     if (p.state) Object.assign(dbg.state, p.state);
     if (p.vision) Object.assign(dbg.vision.st, p.vision);
+    if (p.setAdd) for (const [k, vals] of Object.entries(p.setAdd)) vals.forEach((v) => dbg.state[k].add(v));
+    if (p.renderBoard) dbg.renderBoard();
     if (p.stats) {
       const r = dbg.renderer;
       r.info.autoReset = false;
       r.info.reset();
-      r.render(dbg.scene, dbg.camera);
+      r.render(dbg.state.inside ? dbg.interiors.rooms[dbg.state.inside].scene : dbg.scene, dbg.camera);
       stats.push({ at: p.stats, calls: r.info.render.calls, triangles: r.info.render.triangles, geometries: r.info.memory.geometries, textures: r.info.memory.textures, programs: r.info.programs.length });
       r.info.autoReset = true;
     }

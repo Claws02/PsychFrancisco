@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as TX from './textures.js';
 import { createOceanMaterial, createSkyMaterial } from './shaders.js';
 import { QUALITY } from './settings.js';
+import { buildDistricts, hillHeight, onDock } from './districts.js';
 
 const mat = (color, roughness = 0.88, metalness = 0.04) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -105,6 +106,9 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     gullWings: null
   };
 
+  // Ground height for placing episode props (wharf/dock planks and the lighthouse hill)
+  const groundAt = (x, z) => (z < -33.5 && Math.abs(x) < 8.5) || (z < -38.4 && onDock(x, z)) ? 0.22 : hillHeight(x, z);
+
   const addBox = (parent, x, y, z, w, h, d, material, collide = false) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     m.position.set(x, y, z);
@@ -145,6 +149,9 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     ctx.strokeRect(8, 8, 496, 112);
     ctx.fillStyle = fg;
     ctx.font = '900 66px "Barlow Condensed", Arial, sans-serif';
+    // Shrink long names so they always fit inside the frame
+    const tw = ctx.measureText(text).width;
+    if (tw > 460) ctx.font = `900 ${Math.floor((66 * 460) / tw)}px "Barlow Condensed", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 256, 66);
@@ -651,7 +658,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
   // ============================================
   cluesData.forEach((clue) => {
     const g = new THREE.Group();
-    g.position.set(clue.x, clue.z < -33 && Math.abs(clue.x) < 9 ? 0.25 : 0.08, clue.z);
+    g.position.set(clue.x, groundAt(clue.x, clue.z) + 0.05, clue.z);
     scene.add(g);
 
     // Physical clue prop
@@ -668,6 +675,17 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
       prop = addBox(g, 0, 0.12, 0, 0.48, 0.05, 0.62, mat('#fffdf5', 0.9));
     } else if (clue.propType === 'keycard') {
       prop = addBox(g, 0, 0.12, 0, 0.44, 0.06, 0.3, mat('#4fd1be', 0.3, 0.4));
+    } else if (clue.propType === 'cup') {
+      // a tipped-over smoothie cup with a straw
+      prop = addCyl(g, 0, 0.14, 0, 0.12, 0.09, 0.32, mat('#8fe388', 0.5), 10);
+      prop.rotation.z = Math.PI / 2;
+      addCyl(g, -0.22, 0.17, 0, 0.015, 0.015, 0.22, mat('#f4f2ec'), 5).rotation.z = Math.PI / 2;
+    } else if (clue.propType === 'lantern') {
+      prop = addCyl(g, 0, 0.2, 0, 0.14, 0.16, 0.32, mats.dark, 8);
+      addCyl(g, 0, 0.42, 0, 0.12, 0.12, 0.14, new THREE.MeshStandardMaterial({ color: '#7cff8a', emissive: '#7cff8a', emissiveIntensity: 1.2, transparent: true, opacity: 0.85 }), 8);
+    } else if (clue.propType === 'clipboard') {
+      prop = addBox(g, 0, 0.1, 0, 0.36, 0.03, 0.5, mat('#8a6240', 0.8));
+      addBox(g, 0, 0.12, 0.02, 0.3, 0.01, 0.4, mat('#fffdf5', 0.9));
     } else {
       prop = addBox(g, 0, 0.18, 0, 0.46, 0.08, 0.62, mat('#8a6240', 0.8));
     }
@@ -714,7 +732,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
   // ============================================
   pineapplesData.forEach((p) => {
     const g = new THREE.Group();
-    const baseY = p.z < -33 && Math.abs(p.x) < 9 ? 0.55 : 0.45;
+    const baseY = groundAt(p.x, p.z) + 0.45;
     g.position.set(p.x, baseY, p.z);
     scene.add(g);
 
@@ -739,15 +757,18 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     animated.pineappleProps.set(p.id, { group: g, baseY, collected: false });
   });
 
+  // Phase 5 districts: West Beach, Marina, Lighthouse hill, State Street storefronts, S.B.P.D. plaza
+  const districts = buildDistricts({ scene, addBox, addCyl, mat, mats, tmat, TX, TS, inst, colliders, occluders, makeSign, quality });
+
   // Build every instanced batch now that all props are placed
   const instanced = inst.build();
 
   // Collision: world bounds + ocean edge + spatial grid of building/prop boxes
   const gridHit = createCollisionGrid(colliders, 8);
   const isBlocked = (x, z, radius = 0.65) => {
-    if (x < -68 || x > 68 || z < -64.5 || z > 30) return true;
-    // Ocean boundary (allow walking/driving onto Stearns Wharf pier x in [-7.8, 7.8])
-    if (z < -38.5 && (x < -7.7 || x > 7.7)) return true;
+    if (x < -96 || x > 100 || z < -64.5 || z > 30) return true;
+    // Ocean boundary (allow walking/driving onto Stearns Wharf pier x in [-7.8, 7.8] and the marina docks)
+    if (z < -38.5 && (x < -7.7 || x > 7.7) && !onDock(x, z)) return true;
     return gridHit(x, z, radius);
   };
 
@@ -758,7 +779,11 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     animated.lampLights.forEach((l) => (l.pt.intensity = lamps * 1.6));
     mats.window.emissiveIntensity = windows * 0.95;
     signMats.forEach((m) => (m.emissiveIntensity = 0.25 + lamps * 0.3));
+    districts.setNight(lamps);
   };
+
+  // Ground height under a point: wharf and marina deck planks, the lighthouse hill, else 0
+  const heightAt = groundAt;
 
   // Scratch objects for per-frame instance updates
   const _m = new THREE.Matrix4();
@@ -769,6 +794,7 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
 
   // Per-frame environment animation
   const updateWorld = (dt, elapsed, visionActive, snifferActive) => {
+    districts.animate(dt, elapsed);
     // Palm sway: rewrite each frond's matrix around its crown
     const F = animated.fronds;
     let k = 0;
@@ -849,5 +875,5 @@ export function buildSantaBarbaraWorld(scene, cluesData, pineapplesData, { quali
     });
   };
 
-  return { isBlocked, updateWorld, animated, sky, ocean, setLighting, instanced, occluders, colliderCount: colliders.length };
+  return { isBlocked, heightAt, updateWorld, animated, sky, ocean, setLighting, instanced, occluders, landmarks: districts.landmarks, colliderCount: colliders.length };
 }
