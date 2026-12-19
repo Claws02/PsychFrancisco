@@ -23,6 +23,8 @@ function rewrite(dir) {
     if (!p.endsWith('.js') && !p.endsWith('.mjs')) continue;
     let s = fs.readFileSync(p, 'utf8');
     s = s.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/three@[\d.]+\/build\/three\.module\.js/g, pathToFileURL(shimPath).href);
+    s = s.replace(/from 'three'/g, `from '${pathToFileURL(shimPath).href}'`);
+    s = s.replace(/from 'three\/addons\//g, `from '${pathToFileURL(addonsShim).href}`);
     s = s.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/three@[\d.]+\/examples\/jsm\//g, pathToFileURL(addonsShim).href);
     fs.writeFileSync(p, s);
   }

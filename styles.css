@@ -1345,3 +1345,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* Phase 2: when the GPU grade pass is on, the CSS vignettes step aside (the shader does it better). */
+body.postfx-on .fx-vignette,
+body.postfx-on .fx-vignette-teal,
+body.postfx-on .fx-scanlines { display: none; }
+#timeBtn { font-variant-numeric: tabular-nums; min-width: 118px; }

@@ -1,0 +1,16 @@
+{
+  "name": "psych-sb-render",
+  "private": true,
+  "description": "Dev-only real headless renders (WebGL1 via headless-gl + Mesa). Needs xvfb-run on Linux.",
+  "type": "module",
+  "scripts": {
+    "shots": "xvfb-run -a -s \"-screen 0 1280x720x24\" node shot.mjs ../.. ../../qa/shots 844 390"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.65",
+    "gl": "8.1.6",
+    "jsdom": "24.1.3",
+    "pngjs": "7.0.0",
+    "three": "0.160.0"
+  }
+}

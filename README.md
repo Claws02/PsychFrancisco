@@ -54,7 +54,7 @@ A headless check (jsdom + stubbed WebGL) that loads every module, starts a case,
 | `B` | Open Evidence Corkboard |
 | `R` | Open Memory Reconstruction Archive |
 | `M` | Expand City GPS Map |
-| `T` | Cycle Time of Day (Afternoon / Sunset / Twilight) |
+| `T` | Skip ahead to the next time of day (Morning / Golden Afternoon / Sunset / Coastal Night). The clock also moves on its own: a full day takes 24 minutes |
 | `H` / `SPACE` | Honk Blueberry horn / Handbrake drift (while driving) |
 | `P` / `ESC` | Pause menu (Esc closes an open overlay first) |
 | Gamepad | Left stick move · right stick camera · A interact · X ability · Y switch · RB board · LB memory · RT/LT gas/brake · B handbrake · Start pause |

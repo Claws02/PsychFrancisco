@@ -1,4 +1,4 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 import { AudioEngine } from './audio.js';
 import { CLUES, DEDUCTIONS, PINEAPPLES, SUSPECTS, REVEAL_STEPS } from './caseData.js';
 import { createCharacter, animateCharacter, createBlueberry } from './characters.js';
@@ -10,6 +10,8 @@ import { loadSave, writeSave, hasSave as saveExists, clearEpisode, emptySave } f
 import { createInput } from './input.js';
 import { createMenus } from './menus.js';
 import { CAST } from './cast.js';
+import { createAtmosphere } from './atmosphere.js';
+import { createPostFX } from './postfx.js';
 
 const EPISODE_ID = 'ep1';
 // Escape data before it joins an HTML string (all text is ours today; this keeps it safe if that changes).
@@ -50,77 +52,12 @@ scene.add(sunLight);
 let quality = applyQuality(renderer, sunLight, settings.quality);
 
 // Build Santa Barbara World
-const world = buildSantaBarbaraWorld(scene, CLUES, PINEAPPLES);
+const world = buildSantaBarbaraWorld(scene, CLUES, PINEAPPLES, { quality: settings.quality });
 const audio = new AudioEngine();
 const minimap = new MiniMapRenderer(
   document.getElementById('minimapCanvas'),
   document.getElementById('fullMapCanvas')
 );
-
-// Time of Day Presets
-const TIME_MODES = [
-  {
-    name: 'AFTERNOON',
-    icon: '☀️',
-    sky: '#85c4d2',
-    fog: '#8bc7d4',
-    sunColor: '#fff2cf',
-    sunInt: 2.4,
-    sunPos: [-32, 42, 22],
-    hemiSky: '#eef9f7',
-    hemiGround: '#5f7b6e',
-    hemiInt: 1.55,
-    lampInt: 0,
-    headBeam: 0
-  },
-  {
-    name: 'SUNSET',
-    icon: '🌅',
-    sky: '#e6986e',
-    fog: '#df9c76',
-    sunColor: '#ffb16b',
-    sunInt: 2.2,
-    sunPos: [-55, 16, -24],
-    hemiSky: '#ffd9b3',
-    hemiGround: '#4e485c',
-    hemiInt: 1.2,
-    lampInt: 1.1,
-    headBeam: 1.8
-  },
-  {
-    name: 'TWILIGHT',
-    icon: '🌙',
-    sky: '#1c2f47',
-    fog: '#1e334c',
-    sunColor: '#90b4e8',
-    sunInt: 0.75,
-    sunPos: [25, 36, -20],
-    hemiSky: '#5878a3',
-    hemiGround: '#1a2530',
-    hemiInt: 0.75,
-    lampInt: 2.2,
-    headBeam: 4.5
-  }
-];
-let timeModeIdx = 0;
-
-function applyTimeOfDay() {
-  const t = TIME_MODES[timeModeIdx];
-  scene.background = new THREE.Color(t.sky);
-  scene.fog = new THREE.Fog(t.fog, 48, 155);
-  sunLight.color.set(t.sunColor);
-  sunLight.intensity = t.sunInt;
-  sunLight.position.set(...t.sunPos);
-  hemiLight.color.set(t.hemiSky);
-  hemiLight.groundColor.set(t.hemiGround);
-  hemiLight.intensity = t.hemiInt;
-  world.animated.lampLights.forEach((l) => {
-    l.pt.intensity = t.lampInt;
-    l.bulbMat.emissiveIntensity = t.lampInt > 0 ? 1.4 : 0.45;
-  });
-  car.userData.headBeam.intensity = t.headBeam;
-  document.getElementById('timeBtn').innerHTML = `${esc(t.icon)} <span id="timeLabel">${esc(t.name)}</span>`;
-}
 
 // ============================================
 // CHARACTERS, NPCs & THE BLUEBERRY
@@ -133,7 +70,7 @@ const shawnMesh = createCharacter({
   hair: '#3a2920',
   shoes: '#f0ece1'
 });
-shawnMesh.position.set(-4, 0, -14);
+shawnMesh.position.set(-4, 0, -26.6);
 scene.add(shawnMesh);
 
 const gusMesh = createCharacter({
@@ -144,7 +81,7 @@ const gusMesh = createCharacter({
   hair: '#1a1513',
   shoes: '#1a1a1a'
 });
-gusMesh.position.set(-6.5, 0, -14.5);
+gusMesh.position.set(-6.6, 0, -27.4);
 scene.add(gusMesh);
 
 const car = createBlueberry();
@@ -222,7 +159,21 @@ NPCS.forEach((n) => {
   scene.add(n.mesh);
 });
 
-applyTimeOfDay();
+// Time of day (sky, sun/moon, fog, ocean, lamps, windows, headlights) and post-processing
+const atmosphere = createAtmosphere({ scene, renderer, sunLight, hemiLight, sky: world.sky, ocean: world.ocean, world, car });
+const postfx = createPostFX(renderer, scene, camera);
+postfx.configure(quality);
+
+function updateTimeLabel() {
+  const p = atmosphere.periodName();
+  const btn = document.getElementById('timeBtn');
+  const label = `${p.icon} ${atmosphere.clockLabel()}`;
+  if (btn.dataset.label !== label) {
+    btn.dataset.label = label;
+    btn.textContent = label;
+    btn.title = `${p.name} · press T to skip ahead`;
+  }
+}
 
 // ============================================
 // PARTICLE SYSTEM (Dust, Sparkles, Confetti)
@@ -305,7 +256,7 @@ function saveGame() {
   };
   save.global.pineapples = [...state.foundPineapples];
   save.global.activeChar = state.activeChar;
-  save.global.timeModeIdx = timeModeIdx;
+  save.global.timeHour = atmosphere.state.hour;
   writeSave(save);
 }
 
@@ -318,9 +269,8 @@ function loadGame() {
   state.caseSolved = !!ep.caseSolved;
   state.foundPineapples = new Set(save.global.pineapples.filter((id) => PINEAPPLES.some((p) => p.id === id)));
   state.activeChar = save.global.activeChar;
-  timeModeIdx = ((save.global.timeModeIdx % TIME_MODES.length) + TIME_MODES.length) % TIME_MODES.length;
+  if (typeof save.global.timeHour === 'number') atmosphere.setHour(save.global.timeHour);
   syncWorldCollectibles();
-  applyTimeOfDay();
   return true;
 }
 
@@ -956,9 +906,9 @@ function toggleOverlay(id, render) {
 }
 
 function cycleTimeOfDay() {
-  timeModeIdx = (timeModeIdx + 1) % TIME_MODES.length;
-  applyTimeOfDay();
-  showToast(`TIME OF DAY · ${TIME_MODES[timeModeIdx].name}`);
+  const next = atmosphere.nextPreset();
+  if (settings.reduceMotion) atmosphere.setHour(next.hour);
+  showToast(`${next.icon} ${next.name}`);
   saveGame();
 }
 
@@ -1090,6 +1040,7 @@ if (saveExists()) document.getElementById('btnContinueGame').classList.remove('h
 
 function applySettings() {
   quality = applyQuality(renderer, sunLight, settings.quality);
+  if (postfx) postfx.configure(quality);
   audio.setVolumes(settings.musicVolume, settings.sfxVolume, settings.muted);
   document.getElementById('audioBtn').textContent = settings.muted ? '🔇' : '🔊';
   document.body.classList.toggle('reduce-motion', settings.reduceMotion);
@@ -1363,6 +1314,9 @@ function updateNearbyPrompt() {
 }
 
 let dtCam = 0.016;
+const camRay = new THREE.Raycaster();
+const camRayDir = new THREE.Vector3();
+const camLook = new THREE.Vector3();
 function updateCamera() {
   if (!state.started) {
     // Cinematic slow pan over Santa Barbara on Title Screen (nearly still with Reduce Motion)
@@ -1396,7 +1350,16 @@ function updateCamera() {
   );
 
   const desiredPos = target.position.clone().add(offset);
-  camera.position.lerp(desiredPos, 0.12);
+  // Camera collision: if a building sits between the hero and the camera, pull the camera in front of it.
+  camLook.set(target.position.x, target.position.y + 1.4, target.position.z);
+  camRayDir.subVectors(desiredPos, camLook);
+  const want = camRayDir.length();
+  camRayDir.normalize();
+  camRay.set(camLook, camRayDir);
+  camRay.far = want;
+  const hit = camRay.intersectObjects(world.occluders, false)[0];
+  if (hit) desiredPos.copy(camLook).addScaledVector(camRayDir, Math.max(1.6, hit.distance - 0.45));
+  camera.position.lerp(desiredPos, hit ? 0.35 : 0.12);
   camera.lookAt(target.position.x, target.position.y + 1.4, target.position.z);
 }
 
@@ -1419,6 +1382,12 @@ function animate() {
 
   updateParticles(dt);
   updateCamera();
+  atmosphere.update(dt, camera.position);
+  // Vision / Sniffer screen grade eases in and out
+  const ease = Math.min(1, dt * 5);
+  postfx.fx.vision += ((state.visionActive ? 1 : 0) - postfx.fx.vision) * ease;
+  postfx.fx.sniffer += ((state.snifferActive ? 1 : 0) - postfx.fx.sniffer) * ease;
+  postfx.setBloom(0.32 + atmosphere.env.night * 0.45);
   updateNearbyPrompt();
 
   const activeActor = getActiveActor();
@@ -1437,14 +1406,16 @@ function animate() {
     );
   }
 
-  renderer.render(scene, camera);
+  if (state.started) updateTimeLabel();
+  postfx.render(dt, elapsed);
 }
 
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  if (state.paused) renderer.render(scene, camera);
+  postfx.resize();
+  if (state.paused) postfx.render(0, elapsed);
 }
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 150));
@@ -1452,6 +1423,11 @@ watchContextLoss(canvas, {
   onLost: () => pauseGame(),
   onRestored: () => applySettings()
 });
+
+// Test hooks for headless screenshots (tools/render) and debugging. Only with ?debug=1.
+if (/[?&]debug=1/.test(location.search)) {
+  window.__psychDebug = { renderer, scene, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
+}
 
 updateHUD();
 animate();

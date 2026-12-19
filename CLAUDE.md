@@ -4,6 +4,7 @@ Fan-made 3D detective game. Three.js r160 from a pinned CDN, vanilla ES modules,
 
 ## Rules for every change
 - Keep it zero-build: plain `.js` modules, relative `./` paths only (Pages serves from `/PsychFrancisco/`), pinned CDN versions (`three@0.160.0`). No bundlers, no npm deps in the game itself.
+- Import `three` and `three/addons/...` by bare name; the import map in `index.html` pins them. If you edit the import map, update its `sha256-` hash in the CSP meta.
 - Work lands as one PR per phase (see `docs/ROADMAP.md`). Never push to `main`.
 - Before opening or updating a PR: `cd tools/smoke && npm install && npm test` must print all PASS, and every module must pass `node --check`.
 - Update `docs/ROADMAP.md` (what was done, what's next) and `GAME_BASELINE.md` (audit counts) in the same PR.
@@ -23,12 +24,17 @@ Fan-made 3D detective game. Three.js r160 from a pinned CDN, vanilla ES modules,
 | `js/input.js` | Keyboard + touch joystick/buttons + Gamepad API, as named actions and `move`/`look`/`throttle` |
 | `js/menus.js` | Pause menu and Settings panel |
 | `js/cast.js` | Names, roles, portrait letters, `{token}` text templating |
-| `js/world.js` | Santa Barbara scene build, collision (`isBlocked`), per-frame world animation |
+| `js/world.js` | Santa Barbara scene build, instancing, grid collision (`isBlocked`), camera occluders, night lighting hook, per-frame world animation |
+| `js/textures.js` | Procedural canvas textures (stucco, terracotta, planks, asphalt, sand, grass, concrete, fronds, window glow) |
+| `js/shaders.js` | GLSL: Gerstner ocean, sky dome (sun, moon, stars, clouds), Vision/Sniffer screen grade |
+| `js/atmosphere.js` | Real-time clock blending Morning / Golden Afternoon / Sunset / Coastal Night |
+| `js/postfx.js` | EffectComposer chain (bloom on High) + grade pass; off on Low |
 | `js/characters.js` | Procedural characters and the Blueberry |
 | `js/caseData.js` | Episode 1 clues, deductions, pineapples, suspects, reveal steps |
 | `js/audio.js` | Procedural Web Audio (music bus + SFX bus) |
 | `js/minimap.js` | Corner radar and full map |
 | `tools/smoke/` | Dev-only headless test (jsdom + stubbed WebGL). Not shipped, not loaded by the game |
+| `tools/render/` | Dev-only real renders: headless-gl (Mesa, WebGL1) + jsdom, writes PNGs to `qa/shots/` (git-ignored). Linux + `xvfb-run` |
 
 ## Input actions
 `interact, confirm, ability, switch, board, memory, map, time, horn, pause, back` (events) and `drift, sprint` (held).
@@ -40,4 +46,6 @@ for f in js/*.js; do node --check "$f"; done
 cd tools/smoke && npm install && npm test
 python3 -m http.server 8000   # then open http://localhost:8000 (phone: same Wi-Fi, http://<laptop-ip>:8000)
 ```
-The smoke test proves modules load and the loop/menus/input/saves behave. It does **not** render pixels: visual checks happen on a real device.
+The smoke test proves modules load and the loop/menus/input/saves behave.
+For pixels: `cd tools/render && npm install && npm run shots` (set `PLAN` / `SETTINGS` env, see `shot.mjs`). It renders the real scene and shaders through WebGL1 in Mesa, so it catches GLSL errors and shows lighting and layout. It does not draw the HTML HUD, and phones run WebGL2, so a final look on an iPhone still matters.
+`?debug=1` exposes `window.__psychDebug` (state, camera, atmosphere, renderer) for these tools.
