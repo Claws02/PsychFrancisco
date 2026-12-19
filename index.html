@@ -45,11 +45,8 @@
           follow scent trails with Gus's Super Sniffer, connect the dots on the Case Board,
           and deliver a dramatic “psychic” reveal in front of S.B.P.D.
         </p>
-        <div class="title-episode-box">
-          <div class="ep-tag">EPISODE 01</div>
-          <div class="ep-name">The Wharf of Wall Street</div>
-          <div class="ep-desc">A $250,000 emerald necklace vanished from Stearns Wharf in broad daylight. Chief Vick wants answers before the press arrives.</div>
-        </div>
+        <div class="case-cabinet" id="caseCabinet" aria-label="Case files"></div>
+        <p class="cabinet-note" id="cabinetNote" aria-live="polite">Pick a case file, then start.</p>
         <div class="title-actions">
           <button id="btnStartGame" class="btn-primary-lg">START INVESTIGATION</button>
           <button id="btnContinueGame" class="btn-secondary-lg hidden">CONTINUE SAVED CASE</button>
@@ -134,6 +131,14 @@
 
     <!-- Center Interaction Prompt -->
     <div class="interaction-hint" id="hint">Press <kbd>E</kbd> to interact</div>
+    <!-- Challenge timer (time trials and smoothie deliveries) -->
+    <div id="challengeHud" class="challenge-hud hidden" role="status" aria-live="off">
+      <span id="challengeName" class="ch-name">TIME TRIAL</span>
+      <span id="challengeTime" class="ch-time">0:00.0</span>
+      <span id="challengeStep" class="ch-step"></span>
+    </div>
+    <!-- Banter: short partner lines that don't stop play -->
+    <div id="banter" class="banter hidden" aria-live="polite"><b id="banterWho"></b> <span id="banterText"></span></div>
 
     <!-- Bottom-Right Ability Controls -->
     <div class="bottom-right">
@@ -163,6 +168,7 @@
         <button class="mob-btn small" data-action="board" aria-label="Case board">📋</button>
         <button class="mob-btn small foot-only" id="mobSwitch" data-action="switch" aria-label="Switch partner">⇄</button>
         <button class="mob-btn small drive-only" data-action="horn" aria-label="Horn">📯</button>
+        <button class="mob-btn small drive-only" data-action="radio" aria-label="Radio: next station">📻</button>
         <button class="mob-btn yellow foot-only" id="mobAbility" data-action="ability" aria-label="Vision or Sniffer">◉</button>
         <button class="mob-btn drive-only" data-hold="drift" aria-label="Handbrake drift">⤾</button>
         <button class="mob-btn primary big" data-action="interact" aria-label="Interact">E</button>
@@ -210,7 +216,7 @@
         <div class="modal-header">
           <div>
             <div class="eyebrow">PSYCH CASE BOARD · RED STRING DEDUCTIONS</div>
-            <h2>The Wharf of Wall Street</h2>
+            <h2 id="boardTitle">The Wharf of Wall Street</h2>
           </div>
           <div class="board-header-right">
             <span class="board-stat" id="boardStat">0 / 3 Deductions Solved</span>
@@ -370,7 +376,7 @@
         <div><kbd>V</kbd><b>Special Ability</b><small>Shawn's Vision replays 2:10–2:25 as holograms; tap a glint to snap a Polaroid. Gus's Super Sniffer shows scent ribbons to follow.</small></div>
         <div><kbd>TAB</kbd><b>Switch Partner</b><small>Swap between Shawn &amp; Gus anytime—your partner follows automatically.</small></div>
         <div><kbd>B</kbd><b>Evidence Board</b><small>Drag one Polaroid onto another (or tap two) to tie red string. Solve the 3 core theories to unlock the Psychic Reveal.</small></div>
-        <div><kbd>H / SPC</kbd><b>Car Controls</b><small>Honk the Blueberry's horn (H) or handbrake drift (Space) while driving.</small></div>
+        <div><kbd>H / SPC</kbd><b>Car Controls</b><small>Honk the Blueberry's horn (H), handbrake drift (Space) or change the radio station (Q) while driving. Drive through a gold ring to start a time trial.</small></div>
         <div><kbd>T / M / R</kbd><b>World &amp; Logs</b><small>Skip ahead in the day (T), open the Map (M), or the Case Notebook (R).</small></div>
         <div><kbd>P / ESC</kbd><b>Pause &amp; Settings</b><small>Pause any time. Settings has graphics quality, music and SFX volume, reduce motion and haptics.</small></div>
         <div><kbd>🎮</kbd><b>Gamepad</b><small>Left stick move · right stick camera · A interact · X ability · Y switch · RB board · LB memory · RT/LT gas/brake · B handbrake · Start pause.</small></div>
@@ -393,6 +399,17 @@
       </div>
     </div>
 
+    <!-- Best times (local to this device) -->
+    <div id="timesOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="timesTitle">
+      <div class="menu-modal panel">
+        <div class="eyebrow">BLUEBERRY CHALLENGES</div>
+        <h2 id="timesTitle">Best times</h2>
+        <div id="timesList" class="times-list"></div>
+        <p class="menu-note">Drive through a gold ring to start a time trial. Ask at the Harbor Breeze counter for a smoothie delivery. Times stay on this device.</p>
+        <button id="closeTimes" class="choice-cancel">CLOSE</button>
+      </div>
+    </div>
+
     <!-- Door fade between outdoors and interiors -->
     <div id="doorFade" class="door-fade" aria-hidden="true"></div>
 
@@ -404,6 +421,7 @@
           <button id="btnResume" class="btn-primary-lg">RESUME</button>
           <button id="btnPauseSettings" class="btn-secondary-lg">SETTINGS</button>
           <button id="btnPauseHelp" class="btn-secondary-lg">CONTROLS</button>
+          <button id="btnPauseTimes" class="btn-secondary-lg">BEST TIMES</button>
           <button id="btnRestartEpisode" class="btn-secondary-lg">RESTART EPISODE</button>
           <button id="btnQuitTitle" class="btn-secondary-lg">QUIT TO TITLE</button>
         </div>

@@ -40,7 +40,7 @@ fs.mkdirSync(path.join(work, 'node_modules'), { recursive: true });
 fs.symlinkSync(path.join(here, 'node_modules/three'), path.join(work, 'node_modules/three'));
 
 const html = fs.readFileSync(path.join(work, 'index.html'), 'utf8');
-const dom = new JSDOM(html, { url: 'http://localhost/?debug=1', pretendToBeVisual: true });
+const dom = new JSDOM(html, { url: 'http://localhost/?debug=1' + (process.env.URLQ || ''), pretendToBeVisual: true });
 const { window } = dom;
 const g = globalThis;
 for (const k of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLCanvasElement', 'Element', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'CustomEvent', 'getComputedStyle', 'DOMParser', 'Image', 'HTMLImageElement', 'localStorage', 'location', 'HTMLInputElement']) {
@@ -148,6 +148,8 @@ const plan = JSON.parse(process.env.PLAN || '[]');
 if (!plan.length) plan.push({ name: 'title', frames: 4 });
 for (const p of plan) {
   if (p.click) window.document.getElementById(p.click)?.click();
+  if (p.down) [].concat(p.down).forEach((k) => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: k })));
+  if (p.up) [].concat(p.up).forEach((k) => window.dispatchEvent(new window.KeyboardEvent('keyup', { key: k })));
   if (p.clickSel) window.document.querySelector(p.clickSel)?.click();
   if (p.key) { window.dispatchEvent(new window.KeyboardEvent('keydown', { key: p.key })); step(1); window.dispatchEvent(new window.KeyboardEvent('keyup', { key: p.key })); }
   // Declarative steps (no eval): hour, teleport [x,y,z], yaw, pitch, state {key: value}, stats

@@ -1,6 +1,8 @@
+import { validateEpisode } from './episode-data.mjs';
 // Phase 4: corkboard connections (tap-tap and drop), bonus theory, interrogation lie catch, reveal + rank.
 export default async function ({ window, document, runFrames, tap, vis, check }) {
   const dbg = window.__psychDebug;
+  validateEpisode(dbg.EP, dbg.CAST, check);
   for (let i = 0; i < 4; i++) tap('Enter');
   ['railing', 'thread', 'footprint', 'receipt', 'keyfob', 'logbook'].forEach((id) => dbg.state.foundClues.add(id));
   dbg.notebook.learnEvent(1);

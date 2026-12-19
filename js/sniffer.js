@@ -40,8 +40,8 @@ function ribbonMaterial(color) {
 }
 
 // A flat strip that twists slowly along a smooth curve through the trail points.
-function ribbonGeometry(points, width = 0.6) {
-  const curve = new THREE.CatmullRomCurve3(points.map(([x, z], i) => new THREE.Vector3(x, 1.25 + Math.sin(i * 1.7) * 0.25, z)));
+function ribbonGeometry(points, width = 0.6, groundAt = () => 0) {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x, z], i) => new THREE.Vector3(x, groundAt(x, z) + 1.25 + Math.sin(i * 1.7) * 0.25, z)));
   const len = curve.getLength();
   const segs = Math.max(24, Math.round(len * 5));
   const pos = [];
@@ -74,9 +74,10 @@ function ribbonGeometry(points, width = 0.6) {
 }
 
 export function createSniffer({ scene, data }) {
+  const ground = data.groundAt || (() => 0);
   const trails = data.trails.map((t) => {
     const scent = data.scents[t.scent];
-    const { geometry, curve } = ribbonGeometry(t.points);
+    const { geometry, curve } = ribbonGeometry(t.points, 0.6, ground);
     const material = ribbonMaterial(scent.color);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
@@ -84,7 +85,7 @@ export function createSniffer({ scene, data }) {
     mesh.visible = false;
     scene.add(mesh);
     // a second, thinner strand offset in phase for a braided look
-    const strand = new THREE.Mesh(ribbonGeometry(t.points.map(([x, z]) => [x + 0.25, z - 0.2]), 0.22).geometry, material);
+    const strand = new THREE.Mesh(ribbonGeometry(t.points.map(([x, z]) => [x + 0.25, z - 0.2]), 0.22, ground).geometry, material);
     strand.frustumCulled = false;
     strand.renderOrder = 5;
     strand.visible = false;
