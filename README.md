@@ -14,8 +14,9 @@ A full-featured, stylized 3D open-world browser detective game inspired by *Psyc
 - **Drivable Blueberry (2002 Toyota Echo)**: Arcade driving physics, steering/spinning wheels, brake lights, automatic dusk headlights, handbrake drift (`SPACE`), and horn (`H`).
 - **Complete Playable Episode — *The Wharf of Wall Street***:
   - 6 physical 3D clues across Stearns Wharf, Harbor Breeze Cafe, and S.B.P.D.
-  - Interactive **Red-String Evidence Corkboard (`B`)** to connect clues into 3 core deductions.
-  - Climactic **Psychic Reveal Confrontation** in front of Chief Vick, Detective Lassiter, and Juliet O'Hara with detective grading (`S / A / B`) and Free Roam unlock.
+  - Drag-and-drop **Evidence Corkboard (`B`)**: Polaroids of every clue, micro-clue, scent trail and timeline moment; drag one onto another (or tap two) to tie red string. 3 core deductions plus 3 bonus theories.
+  - **Interrogations** of Victor, Marina and Sal (walk up and press `E`): Question, Press, or Present Evidence from your notebook to catch a lie. Watch the nervous tells. Three wrong presents and they clam up.
+  - Theatrical **Psychic Reveal** on the S.B.P.D. steps with camera cuts, then a rank from **S+ to C** (thoroughness, interrogations, reveal, pineapples).
   - **5 Hidden Golden Pineapples** tucked around Santa Barbara to discover.
 - **Procedural Web Audio Engine**: Toggleable coastal detective soundtrack + custom synthesized SFX (footsteps, engine purr, horn, vision flash chime, clue stinger, pineapple fanfare) with zero external audio files.
 - **Live Radar Mini-Map & Full GPS Map (`M`)**, **Mouse Orbit/Zoom Camera**, **Auto-Save (`localStorage`)**, and **Mobile Touch Controls**.

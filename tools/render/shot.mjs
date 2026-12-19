@@ -148,6 +148,7 @@ const plan = JSON.parse(process.env.PLAN || '[]');
 if (!plan.length) plan.push({ name: 'title', frames: 4 });
 for (const p of plan) {
   if (p.click) window.document.getElementById(p.click)?.click();
+  if (p.clickSel) window.document.querySelector(p.clickSel)?.click();
   if (p.key) { window.dispatchEvent(new window.KeyboardEvent('keydown', { key: p.key })); step(1); window.dispatchEvent(new window.KeyboardEvent('keyup', { key: p.key })); }
   // Declarative steps (no eval): hour, teleport [x,y,z], yaw, pitch, state {key: value}, stats
   const dbg = window.__psychDebug;
@@ -158,6 +159,8 @@ for (const p of plan) {
     if (p.pitch !== undefined) dbg.state.camPitch = p.pitch;
     if (p.state) Object.assign(dbg.state, p.state);
     if (p.vision) Object.assign(dbg.vision.st, p.vision);
+    if (p.setAdd) for (const [k, vals] of Object.entries(p.setAdd)) vals.forEach((v) => dbg.state[k].add(v));
+    if (p.renderBoard) dbg.renderBoard();
     if (p.stats) {
       const r = dbg.renderer;
       r.info.autoReset = false;

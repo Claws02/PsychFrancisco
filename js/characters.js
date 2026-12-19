@@ -162,6 +162,15 @@ export function animateCharacter(char, dt, moveSpeed, elapsed) {
   }
 }
 
+// Snap a character to a still standing pose (used when a cutscene or interrogation teleports them mid-stride).
+export function resetPose(char) {
+  const u = char && char.userData;
+  if (!u || !u.leftLeg) return;
+  u.leftLeg.rotation.x = u.rightLeg.rotation.x = 0;
+  u.leftArm.rotation.x = u.rightArm.rotation.x = 0;
+  u.rig.position.y = 0;
+}
+
 // Create the iconic 2002 Blue Toyota Echo hatchback ("The Blueberry")
 export function createBlueberry() {
   const car = new THREE.Group();

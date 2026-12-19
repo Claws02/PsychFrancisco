@@ -9,6 +9,7 @@ const runs = [
   { name: 'default playthrough', env: {} },
   { name: 'foundation', env: { SCENARIO: 'scenarios/foundation.mjs', KEYS: '' } },
   { name: 'vision + sniffer + notebook', env: { SCENARIO: 'scenarios/vision.mjs', KEYS: '' } },
+  { name: 'corkboard + interrogation + reveal', env: { SCENARIO: 'scenarios/cases.mjs', KEYS: '' } },
   {
     name: 'v2 save migration',
     env: {

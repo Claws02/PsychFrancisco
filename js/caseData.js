@@ -301,3 +301,119 @@ export const SCENT_TRAILS = [
     points: [[0.8, -64.6], [0.8, -62.6], [0.8, -60.6]]
   }
 ];
+
+// ---------------------------------------------------------------------------
+// Phase 4: corkboard bonus theories, interrogations, reveal staging
+// ---------------------------------------------------------------------------
+// Card ids on the corkboard: clue:<id>, micro:<id>, event:<index>, trail:<id>, suspect:<id>.
+// The three core DEDUCTIONS above still unlock the reveal; bonus theories raise the detective rank.
+export const BONUS_DEDUCTIONS = [
+  {
+    id: 'alibi_hole',
+    title: 'THE 12-MINUTE HOLE',
+    pair: ['clue:logbook', 'event:1'],
+    summary: 'Victor swore he was on a call at the cafe from 2:10 to 2:25, but the reconstruction puts him on the promenade at 2:12, right as the dinghy left Slip 4B.'
+  },
+  {
+    id: 'cold_espresso',
+    title: 'NEVER DRANK A SIP',
+    pair: ['micro:mc_cup', 'clue:receipt'],
+    summary: 'A full, stone-cold espresso next to the insurance rider: Victor parked his “alibi” at the table and walked away within a minute.'
+  },
+  {
+    id: 'sandalwood_trail',
+    title: 'FOLLOW THE SANDALWOOD',
+    pair: ['trail:trail_cologne', 'micro:mc_glove'],
+    summary: 'Gus tracked the sandalwood from Victor’s cafe seat to the pier, and the sandy velvet glove carries the same scent. One man, one route.'
+  }
+];
+
+// Suspect interrogations. A statement with `lie: true` is caught by presenting any card in `caughtBy`.
+// `press` gives more detail (and a nervous tell); `truth` replaces the statement once the lie is caught.
+export const INTERROGATIONS = {
+  victor: {
+    name: 'VICTOR STERLING',
+    intro: 'Make it quick. My necklace is gone and my lawyers bill by the minute.',
+    statements: [
+      {
+        id: 'v_call',
+        text: 'I was on a conference call at Harbor Breeze from 2:10 until the alarms went off.',
+        lie: true,
+        press: 'A long call. With… London. They’re very thorough in London.',
+        caughtBy: ['clue:logbook', 'event:1', 'micro:mc_cup'],
+        truth: 'Fine! I stepped away for a few minutes. To stretch. Along the… pier.'
+      },
+      {
+        id: 'v_boat',
+        text: 'I haven’t been near the marina in weeks. I don’t even like boats.',
+        lie: true,
+        press: 'Boats are loud and they smell like diesel. Why would I own one?',
+        caughtBy: ['clue:keyfob', 'trail:trail_diesel'],
+        truth: 'The tender in Slip 4B is in my name. My accountant handles it. Mostly.'
+      },
+      {
+        id: 'v_insured',
+        text: 'The insurance? Routine paperwork. I update every policy before an exhibition.',
+        lie: true,
+        press: 'Doubling the theft payout two days before is… routine. For prudent people.',
+        caughtBy: ['clue:receipt'],
+        truth: 'The fund had a rough quarter. Five hundred thousand would have bought us time.'
+      },
+      { id: 'v_cologne', text: 'This? Tahitian sandalwood. A gentleman should smell like success.', lie: false, press: 'Four hundred dollars an ounce, if you must know.' }
+    ],
+    gusLines: [
+      'That sandalwood has a sillage you can track across a pier. I would know, I can track a churro across a county.',
+      'Mr. Sterling, did you hear about Pluto? That’s messed up. Also messed up: lying to two detectives.'
+    ],
+    outro: 'I’m not saying another word without my attorney.'
+  },
+  marina: {
+    name: 'MARINA VANCE',
+    intro: 'I already told Detective Lassiter everything! Am I in trouble?',
+    statements: [
+      { id: 'm_jacket', text: 'I saw a blue jacket by the west railing a little after 2:15.', lie: false, press: 'Cobalt, really bright. Velvet, maybe? It caught the sun.' },
+      {
+        id: 'm_left',
+        text: 'I left the pier right after that and didn’t see anything else.',
+        lie: true,
+        press: 'I mean… I was on my break. I was not on my phone. Much.',
+        caughtBy: ['event:5', 'micro:mc_ladder'],
+        truth: 'Okay, I stayed. Someone climbed up the end ladder, soaking wet. I thought I’d be blamed.'
+      }
+    ],
+    gusLines: ['Ma’am, your hands are shaking. That’s either nerves or about four espressos. I’m a pharmaceutical rep, I notice these things.'],
+    outro: 'Can I go back to the gallery now?'
+  },
+  sal: {
+    name: 'CAPTAIN SAL',
+    intro: 'Forty years on this wharf. Ask your questions.',
+    statements: [
+      { id: 's_dinghy', text: 'Unlit dinghy slid under the pilings around 2:15. No running lights. Amateur.', lie: false, press: 'High tide. You can only tuck a boat under there when the water’s up.' },
+      {
+        id: 's_nothing',
+        text: 'Didn’t see who was in it. My eyes aren’t what they were.',
+        lie: true,
+        press: 'Could’ve been anybody. Fella in a nice suit, maybe. Don’t quote me.',
+        caughtBy: ['micro:mc_tide', 'event:3'],
+        truth: 'It was Sterling’s kid driver, the one who parks his tender. He waved at me. Fella in the suit lowered a box down.'
+      }
+    ],
+    gusLines: ['Captain, you smell like bait and regret. Mostly bait.'],
+    outro: 'Tide’s turning. I’ve got lines to check.'
+  }
+};
+
+// Where everyone stands for the reveal outside S.B.P.D., and the camera cuts.
+export const REVEAL_STAGE = {
+  // Front apron of the S.B.P.D. (building front wall at z = 6, State St starts at z = 9.6).
+  // Rotation: 0 faces +z (the street); -PI/2 faces -x (toward the officers).
+  shawn: [42.4, 8.2, -1.75],
+  gus: [43.4, 9.0, -1.9],
+  victor: [45.6, 7.2, -1.3],
+  shots: [
+    { pos: [42.2, 3.0, 15.0], look: [42.2, 1.3, 7.6] }, // wide on the station steps
+    { pos: [41.6, 1.8, 9.6], look: [39.4, 1.6, 7.4] }, // Chief Vick close
+    { pos: [39.8, 1.8, 10.0], look: [42.4, 1.7, 8.2] }, // Shawn close (psychic pose)
+    { pos: [43.2, 1.9, 9.8], look: [45.6, 1.6, 7.2] } // Victor reaction
+  ]
+};

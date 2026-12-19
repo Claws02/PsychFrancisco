@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AudioEngine } from './audio.js';
-import { CLUES, DEDUCTIONS, PINEAPPLES, SUSPECTS, REVEAL_STEPS, TIMELINE, TIMELINE_EVENTS, ECHOES, ECHO_BOAT, MICRO_CLUES, SCENTS, SCENT_TRAILS } from './caseData.js';
-import { createCharacter, animateCharacter, createBlueberry } from './characters.js';
+import { CLUES, DEDUCTIONS, PINEAPPLES, SUSPECTS, REVEAL_STEPS, TIMELINE, TIMELINE_EVENTS, ECHOES, ECHO_BOAT, MICRO_CLUES, SCENTS, SCENT_TRAILS, BONUS_DEDUCTIONS, INTERROGATIONS, REVEAL_STAGE } from './caseData.js';
+import { createCharacter, animateCharacter, createBlueberry, resetPose } from './characters.js';
 import { buildSantaBarbaraWorld } from './world.js';
 import { MiniMapRenderer } from './minimap.js';
 import { createRenderer, applyQuality, watchContextLoss, installCrashHandler, watchVisibility } from './engine.js';
@@ -15,6 +15,8 @@ import { createPostFX } from './postfx.js';
 import { createVision } from './vision.js';
 import { createSniffer } from './sniffer.js';
 import { createNotebook } from './notebook.js';
+import { createCorkboard } from './corkboard.js';
+import { createInterrogation } from './interrogation.js';
 
 const EPISODE_ID = 'ep1';
 // Escape data before it joins an HTML string (all text is ours today; this keeps it safe if that changes).
@@ -99,9 +101,9 @@ const NPCS = [
     name: CAST.vick.name,
     role: CAST.vick.role,
     avatar: CAST.vick.avatar,
-    x: 40.5,
-    z: -4.2,
-    rotY: -0.4,
+    x: 39.4,
+    z: 7.4,
+    rotY: 1.1,
     mesh: createCharacter({ shirt: '#f0f0f0', jacket: '#23364a', pants: '#1e2c3a', skin: '#e5b899', hair: '#d8b46a' })
   },
   {
@@ -109,9 +111,9 @@ const NPCS = [
     name: CAST.lassie.name,
     role: CAST.lassie.role,
     avatar: CAST.lassie.avatar,
-    x: 44.2,
-    z: -4.6,
-    rotY: -0.7,
+    x: 40.2,
+    z: 6.6,
+    rotY: 0.8,
     mesh: createCharacter({ shirt: '#eef2f5', jacket: '#2c3640', tie: '#8a2c2c', pants: '#252e36', skin: '#e0b090', hair: '#2a221d' })
   },
   {
@@ -119,9 +121,9 @@ const NPCS = [
     name: CAST.juliet.name,
     role: CAST.juliet.role,
     avatar: CAST.juliet.avatar,
-    x: 42.4,
-    z: -2.2,
-    rotY: -0.2,
+    x: 38.6,
+    z: 8.6,
+    rotY: 1.4,
     mesh: createCharacter({ shirt: '#f5dce0', jacket: '#3b4c5e', pants: '#273542', skin: '#e8bca0', hair: '#e2c06e' })
   },
   {
@@ -273,6 +275,10 @@ const state = {
   started: false,
   paused: false,
   microFound: new Set(),
+  bonusSolved: new Set(),
+  liesCaught: new Set(),
+  wrongPresents: 0,
+  cinematic: null, // { pos: Vector3, look: Vector3 } camera override for the reveal
   activeChar: 'shawn', // 'shawn' | 'gus'
   driving: false,
   carSpeed: 0,
@@ -304,7 +310,11 @@ function saveGame() {
     solvedDeductions: [...state.solvedDeductions],
     caseSolved: state.caseSolved,
     microFound: [...state.microFound],
-    notebook: notebook.toJSON()
+    notebook: notebook.toJSON(),
+    bonusSolved: [...state.bonusSolved],
+    liesCaught: [...state.liesCaught],
+    wrongPresents: state.wrongPresents,
+    board: corkboard.toJSON()
   };
   save.global.pineapples = [...state.foundPineapples];
   save.global.activeChar = state.activeChar;
@@ -323,6 +333,12 @@ function loadGame() {
   vision.setFound([...state.microFound]);
   notebook.load(ep.notebook);
   sniffer.setFollowed([...notebook.nb.trails]);
+  state.bonusSolved = new Set((ep.bonusSolved || []).filter((id) => BONUS_DEDUCTIONS.some((d) => d.id === id)));
+  const allStatements = Object.values(INTERROGATIONS).flatMap((x) => x.statements.map((st) => st.id));
+  state.liesCaught = new Set((ep.liesCaught || []).filter((id) => allStatements.includes(id)));
+  state.wrongPresents = Number.isInteger(ep.wrongPresents) ? Math.max(0, ep.wrongPresents) : 0;
+  interrogation.setCaught([...state.liesCaught]);
+  corkboard.load(ep.board);
   state.foundPineapples = new Set(save.global.pineapples.filter((id) => PINEAPPLES.some((p) => p.id === id)));
   state.activeChar = save.global.activeChar;
   if (typeof save.global.timeHour === 'number') atmosphere.setHour(save.global.timeHour);
@@ -479,107 +495,169 @@ function nextDialogue() {
 }
 
 // ============================================
-// EVIDENCE CORKBOARD (B) & PSYCHIC REVEAL
+// EVIDENCE CORKBOARD (B)
 // ============================================
-function renderBoard() {
-  const cluesEl = document.getElementById('boardCluesList');
-  cluesEl.innerHTML = '';
+const cardIdOfClue = (id) => `clue:${id}`;
+const CORE = DEDUCTIONS.map((d) => ({ ...d, cards: d.pair.map(cardIdOfClue) }));
+const BONUS = BONUS_DEDUCTIONS.map((d) => ({ ...d, cards: d.pair, bonus: true }));
+const sameCards = (d, a, b) => (d.cards[0] === a && d.cards[1] === b) || (d.cards[0] === b && d.cards[1] === a);
+const photoOf = (id) => (notebook.nb.photos.find((p) => p.id === id) || {}).img || '';
 
-  CLUES.forEach((c) => {
-    const unlocked = state.foundClues.has(c.id);
-    const selected = state.selectedBoardClues.includes(c.id);
-    const btn = document.createElement('button');
-    btn.className = `clue-card${unlocked ? '' : ' locked'}${selected ? ' selected' : ''}`;
-    btn.disabled = !unlocked;
-    btn.innerHTML = unlocked
-      ? `<div class="clue-loc">${esc(c.location)}</div><div class="clue-name">${esc(c.name)}</div><div class="clue-fact">${esc(c.fact)}</div>`
-      : `<div class="clue-loc">${esc(c.location)}</div><div class="clue-name">??? UNDISCOVERED CLUE</div><div class="clue-fact">Explore this area with Shawn’s Vision or Gus’s Super Sniffer.</div>`;
-    if (unlocked) {
-      btn.onclick = () => {
-        audio.playClick();
-        const idx = state.selectedBoardClues.indexOf(c.id);
-        if (idx >= 0) state.selectedBoardClues.splice(idx, 1);
-        else {
-          if (state.selectedBoardClues.length >= 2) state.selectedBoardClues.shift();
-          state.selectedBoardClues.push(c.id);
-        }
-        renderBoard();
-      };
-    }
-    cluesEl.appendChild(btn);
-  });
-
-  const pairInfo = document.getElementById('selectedPairInfo');
-  const linkBtn = document.getElementById('btnLinkClues');
-  if (state.selectedBoardClues.length === 0) {
-    pairInfo.textContent = 'Select two related clues to connect a red-string theory…';
-    linkBtn.disabled = true;
-  } else if (state.selectedBoardClues.length === 1) {
-    const c1 = CLUES.find((c) => c.id === state.selectedBoardClues[0]);
-    pairInfo.textContent = `Selected: ${c1.name} — pick one more clue.`;
-    linkBtn.disabled = true;
-  } else {
-    const c1 = CLUES.find((c) => c.id === state.selectedBoardClues[0]);
-    const c2 = CLUES.find((c) => c.id === state.selectedBoardClues[1]);
-    pairInfo.textContent = `Link "${c1.name}" + "${c2.name}"?`;
-    linkBtn.disabled = false;
+// Everything you've uncovered, as cards (used by the corkboard and the interrogation evidence picker)
+function evidenceCards({ withSuspects = false } = {}) {
+  const out = [];
+  if (withSuspects) {
+    ['victor', 'marina', 'sal'].forEach((id) => out.push({ id: `suspect:${id}`, kind: 'suspect', title: CAST[id].name, sub: CAST[id].role, avatar: CAST[id].avatar }));
   }
-
-  // Deductions list
-  const dedEl = document.getElementById('deductionsList');
-  dedEl.innerHTML = '';
-  DEDUCTIONS.forEach((d) => {
-    const solved = state.solvedDeductions.has(d.id);
-    const div = document.createElement('div');
-    div.className = `deduction-item${solved ? ' solved' : ''}`;
-    div.innerHTML = solved
-      ? `<strong>✓ ${esc(d.title)}</strong><p>${esc(d.summary)}</p>`
-      : `<strong>○ ${esc(d.title)} (LOCKED)</strong><p>Connect two matching pieces of evidence to prove this theory.</p>`;
-    dedEl.appendChild(div);
+  CLUES.filter((c) => state.foundClues.has(c.id)).forEach((c) => out.push({ id: cardIdOfClue(c.id), kind: 'clue', title: c.name, sub: c.location, img: photoOf(c.id) }));
+  MICRO_CLUES.filter((m) => state.microFound.has(m.id)).forEach((m) => out.push({ id: `micro:${m.id}`, kind: 'micro', title: m.name, img: photoOf(m.id) }));
+  TIMELINE_EVENTS.forEach((ev, i) => {
+    if (!notebook.nb.learnedEvents.has(i)) return;
+    out.push({ id: `event:${i}`, kind: 'event', title: vision.clockLabel(ev.t).replace(/:\d\d (AM|PM)$/, ' $1'), sub: ev.label });
   });
-
-  // Suspects list
-  const suspEl = document.getElementById('suspectsList');
-  suspEl.innerHTML = SUSPECTS.map((s) => `<div><b>${esc(s.name)}</b> — ${esc(s.status)}</div>`).join('');
-
-  document.getElementById('boardStat').textContent = `${state.solvedDeductions.size} / ${DEDUCTIONS.length} Deductions Solved`;
-  const revealBtn = document.getElementById('btnStartReveal');
-  revealBtn.classList.toggle('hidden', state.solvedDeductions.size < DEDUCTIONS.length || state.caseSolved);
+  SCENT_TRAILS.filter((t) => notebook.nb.trails.has(t.id)).forEach((t) => out.push({ id: `trail:${t.id}`, kind: 'trail', title: SCENTS[t.scent].label, sub: `led to ${t.endLabel}`, dot: SCENTS[t.scent].color }));
+  return out;
 }
 
-function tryConnectClues() {
-  if (state.selectedBoardClues.length !== 2) return;
-  const [a, b] = state.selectedBoardClues;
-  const match = DEDUCTIONS.find(
-    (d) => (d.pair[0] === a && d.pair[1] === b) || (d.pair[0] === b && d.pair[1] === a)
-  );
-  if (match) {
-    if (state.solvedDeductions.has(match.id)) {
-      showToast('Already connected that theory!');
-    } else {
-      state.solvedDeductions.add(match.id);
-      audio.playDeductionSolved();
-      showToast(`RED STRING DEDUCTION · ${match.title}`);
-      saveGame();
+const corkboard = createCorkboard({
+  root: document.getElementById('corkboard'),
+  onConnect: (a, b) => {
+    const core = CORE.find((d) => sameCards(d, a, b));
+    const bonus = BONUS.find((d) => sameCards(d, a, b));
+    const hit = core || bonus;
+    if (!hit) {
+      audio.playError();
+      showToast('Gus: “Those two don’t connect, Shawn.” Try another pair.');
+      return null;
     }
-    state.selectedBoardClues = [];
-    renderBoard();
-    updateHUD();
-  } else {
-    audio.playError();
-    showToast('Hmm, Gus says those two clues don’t connect directly. Try another pair!');
-    state.selectedBoardClues = [];
-    renderBoard();
+    const set = core ? state.solvedDeductions : state.bonusSolved;
+    if (!set.has(hit.id)) {
+      set.add(hit.id);
+      audio.playSting ? audio.playSting('deduction') : audio.playDeductionSolved();
+      haptic(settings, 30);
+      showToast(`🧵 RED STRING · ${hit.title}${hit.bonus ? ' (BONUS)' : ''}`);
+      saveGame();
+      updateHUD();
+      renderBoardSide();
+    }
+    return hit;
+  },
+  onSelect: (card) => {
+    document.getElementById('corkHint').textContent = card ? `“${card.title}” picked. Tap a second card to connect it.` : 'Drag a card onto another to test a theory, or tap two cards.';
   }
+});
+document.getElementById('corkZoomIn').onclick = () => corkboard.zoom(1.2);
+document.getElementById('corkZoomOut').onclick = () => corkboard.zoom(1 / 1.2);
+document.getElementById('corkFit').onclick = () => corkboard.fit();
+
+function renderBoardSide() {
+  const dedEl = document.getElementById('deductionsList');
+  dedEl.innerHTML = '';
+  [...CORE, ...BONUS].forEach((d) => {
+    const solved = d.bonus ? state.bonusSolved.has(d.id) : state.solvedDeductions.has(d.id);
+    const div = document.createElement('div');
+    div.className = `deduction-item${solved ? ' solved' : ''}${d.bonus ? ' bonus' : ''}`;
+    const strong = document.createElement('strong');
+    strong.textContent = `${solved ? '✓' : '○'} ${d.title}${d.bonus ? ' · BONUS' : ''}`;
+    const p = document.createElement('p');
+    p.textContent = solved ? d.summary : d.bonus ? 'Optional: raises your detective rank.' : 'Connect two matching cards with red string.';
+    div.append(strong, p);
+    dedEl.appendChild(div);
+  });
+  document.getElementById('boardStat').textContent = `${state.solvedDeductions.size} / ${DEDUCTIONS.length} core · ${state.bonusSolved.size} bonus`;
+  document.getElementById('btnStartReveal').classList.toggle('hidden', !(state.solvedDeductions.size === DEDUCTIONS.length && !state.caseSolved));
+}
+
+function renderBoard() {
+  corkboard.setCards(evidenceCards({ withSuspects: true }));
+  const solved = [...CORE.filter((d) => state.solvedDeductions.has(d.id)), ...BONUS.filter((d) => state.bonusSolved.has(d.id))];
+  corkboard.setSolved(solved.map((d) => ({ a: d.cards[0], b: d.cards[1], deduction: d })));
+  corkboard.render();
+  renderBoardSide();
+}
+
+// ============================================
+// INTERROGATIONS
+// ============================================
+const interrogation = createInterrogation({
+  scene,
+  camera,
+  audio,
+  settings,
+  getEvidence: () => evidenceCards(),
+  getActiveChar: () => state.activeChar,
+  getHero: () => (state.driving ? null : getActiveActor()),
+  onCaught: (statement) => {
+    state.liesCaught.add(statement.id);
+    haptic(settings, 40);
+    showToast(`🎯 LIE CAUGHT · ${statement.id.startsWith('v_') ? 'Victor' : statement.id.startsWith('m_') ? 'Marina' : 'Sal'} cracked`);
+    saveGame();
+  },
+  onWrong: () => {
+    state.wrongPresents++;
+    saveGame();
+  },
+  onEnd: (r) => {
+    if (r.reason === 'clammed') showToast('They clammed up. Find more evidence and try again.');
+    updateHUD();
+  }
+});
+
+// ============================================
+// PSYCHIC REVEAL (theatrical, with camera cuts) + DETECTIVE RANK
+// ============================================
+const _cinePos = new THREE.Vector3();
+const _cineLook = new THREE.Vector3();
+function cutTo(shotIndex) {
+  const sh = REVEAL_STAGE.shots[shotIndex % REVEAL_STAGE.shots.length];
+  _cinePos.set(...sh.pos);
+  _cineLook.set(...sh.look);
+  state.cinematic = { pos: _cinePos, look: _cineLook, snap: !settings.reduceMotion };
+}
+
+function stageReveal() {
+  const victor = NPCS.find((n) => n.id === 'victor');
+  const [sx, sz, sy] = REVEAL_STAGE.shawn;
+  const [gx, gz, gy] = REVEAL_STAGE.gus;
+  const [vx, vz, vy] = REVEAL_STAGE.victor;
+  if (state.driving) {
+    state.driving = false;
+    shawnMesh.visible = gusMesh.visible = true;
+  }
+  shawnMesh.position.set(sx, 0, sz);
+  shawnMesh.rotation.y = sy;
+  gusMesh.position.set(gx, 0, gz);
+  gusMesh.rotation.y = gy;
+  if (victor) {
+    victor.mesh.position.set(vx, 0, vz);
+    victor.mesh.rotation.y = vy;
+    resetPose(victor.mesh);
+  }
+  resetPose(shawnMesh);
+  resetPose(gusMesh);
+}
+
+function psychicPose(on) {
+  const u = shawnMesh.userData;
+  if (!u || !u.rightArm) return;
+  u.rightArm.rotation.x = on ? -2.6 : 0;
+  u.rightArm.rotation.z = on ? 0.5 : 0;
 }
 
 function startPsychicReveal() {
   closeAllModals();
+  vision.deactivate();
+  sniffer.setActive(false);
+  state.visionActive = state.snifferActive = false;
+  stageReveal();
   state.revealStep = 0;
   state.revealMistakes = 0;
+  cutTo(0);
+  audio.playSting ? audio.playSting('reveal') : audio.playVisionToggle(true, false);
   renderRevealStep();
   document.getElementById('revealOverlay').classList.remove('hidden');
-  audio.playVisionToggle(true, false);
+  document.body.classList.add('in-reveal');
+  setTimeout(() => state.revealStep === 0 && cutTo(1), settings.reduceMotion ? 0 : 1300);
 }
 
 function renderRevealStep() {
@@ -590,7 +668,7 @@ function renderRevealStep() {
   const fb = document.getElementById('revealFeedback');
   fb.classList.add('hidden');
   fb.classList.remove('good');
-
+  psychicPose(false);
   const choicesEl = document.getElementById('revealChoices');
   choicesEl.innerHTML = '';
   step.choices.forEach((ch) => {
@@ -602,13 +680,18 @@ function renderRevealStep() {
       fb.classList.remove('hidden');
       if (ch.correct) {
         fb.classList.add('good');
-        audio.playDeductionSolved();
+        cutTo(2); // Shawn, hand to temple
+        psychicPose(true);
+        postfx.fx.flash = settings.reduceMotion ? 0 : 0.5;
+        audio.playSting ? audio.playSting('caught') : audio.playDeductionSolved();
         choicesEl.querySelectorAll('button').forEach((b) => (b.disabled = true));
         setTimeout(() => {
           state.revealStep++;
           if (state.revealStep >= REVEAL_STEPS.length) {
-            finishCase();
+            cutTo(3);
+            setTimeout(finishCase, settings.reduceMotion ? 200 : 1400);
           } else {
+            cutTo(state.revealStep % 2 ? 1 : 0);
             renderRevealStep();
           }
         }, 2100);
@@ -621,8 +704,22 @@ function renderRevealStep() {
   });
 }
 
+// Detective rank: evidence thoroughness 40%, interrogation accuracy 30%, reveal accuracy 20%, pineapples 10%.
+function computeRank(r) {
+  const thorough = (r.clues / r.cluesTotal) * 0.4 + (r.micro / r.microTotal) * 0.2 + (r.events / r.eventsTotal) * 0.15 + (r.trails / r.trailsTotal) * 0.1 + (r.bonus / r.bonusTotal) * 0.15;
+  const interro = r.liesTotal ? Math.max(0, r.lies / r.liesTotal - r.wrong * 0.06) : 1;
+  const reveal = Math.max(0, 1 - r.mistakes * 0.25);
+  const pine = r.pineapples / r.pineTotal;
+  const score = Math.round((thorough * 0.4 + interro * 0.3 + reveal * 0.2 + pine * 0.1) * 100);
+  const rank = score >= 95 ? 'S+' : score >= 85 ? 'S' : score >= 72 ? 'A' : score >= 58 ? 'B' : 'C';
+  return { score, rank, parts: { thorough, interro, reveal, pine } };
+}
+
 function finishCase() {
   document.getElementById('revealOverlay').classList.add('hidden');
+  document.body.classList.remove('in-reveal');
+  state.cinematic = null;
+  psychicPose(false);
   state.caseSolved = true;
   saveGame();
   updateHUD();
@@ -630,16 +727,46 @@ function finishCase() {
   spawnBurst(getActiveActor().position, '#f4c84a', 40, 7);
   spawnBurst(getActiveActor().position, '#4fd1be', 30, 6);
 
-  const accuracy = Math.max(40, Math.round((3 / (3 + state.revealMistakes)) * 100));
-  const grade = state.revealMistakes === 0 && state.foundPineapples.size >= 3 ? 'S+' : state.revealMistakes === 0 ? 'S' : state.revealMistakes <= 1 ? 'A' : 'B';
+  const liesTotal = Object.values(INTERROGATIONS).reduce((n, x) => n + x.statements.filter((st) => st.lie).length, 0);
+  const res = computeRank({
+    clues: state.foundClues.size, cluesTotal: CLUES.length,
+    micro: state.microFound.size, microTotal: MICRO_CLUES.length,
+    events: notebook.nb.learnedEvents.size, eventsTotal: TIMELINE_EVENTS.length,
+    trails: notebook.nb.trails.size, trailsTotal: SCENT_TRAILS.length,
+    bonus: state.bonusSolved.size, bonusTotal: BONUS_DEDUCTIONS.length,
+    lies: state.liesCaught.size, liesTotal, wrong: state.wrongPresents,
+    mistakes: state.revealMistakes,
+    pineapples: state.foundPineapples.size, pineTotal: PINEAPPLES.length
+  });
 
-  document.getElementById('vGrade').textContent = grade;
+  document.getElementById('vGrade').textContent = res.rank;
   document.getElementById('vClues').textContent = `${state.foundClues.size} / ${CLUES.length}`;
   document.getElementById('vPineapples').textContent = `${state.foundPineapples.size} / ${PINEAPPLES.length}`;
-  document.getElementById('vAccuracy').textContent = `${accuracy}%`;
+  document.getElementById('vAccuracy').textContent = `${state.liesCaught.size} / ${liesTotal}`;
   document.getElementById('victorySummary').textContent =
-    'Victor Sterling is in S.B.P.D. custody, the emerald necklace was recovered from Marina Slip #4B, and Lassiter had to admit—quietly—that Psych got it right again.';
-
+    `Victor Sterling is in S.B.P.D. custody and the emerald necklace was recovered from Slip #4B. Detective score ${res.score}/100.`;
+  const bd = document.getElementById('rankBreakdown');
+  bd.innerHTML = '';
+  [
+    ['Evidence thoroughness', res.parts.thorough, '40%'],
+    ['Interrogation accuracy', res.parts.interro, '30%'],
+    ['Reveal accuracy', res.parts.reveal, '20%'],
+    ['Golden pineapples', res.parts.pine, '10%']
+  ].forEach(([label, v, w]) => {
+    const row = document.createElement('div');
+    row.className = 'rank-row';
+    const l = document.createElement('span');
+    l.textContent = `${label} (${w})`;
+    const bar = document.createElement('div');
+    bar.className = 'rank-bar';
+    const fill = document.createElement('i');
+    fill.style.width = `${Math.round(v * 100)}%`;
+    bar.appendChild(fill);
+    const n = document.createElement('b');
+    n.textContent = `${Math.round(v * 100)}%`;
+    row.append(l, bar, n);
+    bd.appendChild(row);
+  });
   document.getElementById('victoryOverlay').classList.remove('hidden');
 }
 
@@ -839,37 +966,14 @@ function handleNpcDialogue(npc) {
     return;
   }
 
-  if (npc.id === 'marina') {
-    openDialogue({
-      speaker: npc.name,
-      role: npc.role,
-      avatar: npc.avatar,
-      text: clues < 2
-        ? 'I swear I didn’t take the necklace! I only stepped away from the display table for five minutes, and when I came back, someone in a bright blue velvet jacket was hurrying away from the railing!'
-        : 'Wait—you found a cobalt velvet fiber AND a damp loafer print? The only person at the charity gala wearing a cobalt velvet blazer was Victor Sterling!'
-    });
+  // Suspects: open an interrogation (two-shot camera, statements, Present Evidence)
+  if (INTERROGATIONS[npc.id]) {
+    if (state.caseSolved && npc.id === 'victor') {
+      openDialogue({ speaker: npc.name, role: npc.role, avatar: npc.avatar, text: 'I have nothing to say to you. My attorney is on his way.' });
+      return;
+    }
+    interrogation.open(npc, INTERROGATIONS[npc.id]);
     return;
-  }
-
-  if (npc.id === 'sal') {
-    openDialogue({
-      speaker: npc.name,
-      role: npc.role,
-      avatar: npc.avatar,
-      text: 'Aye, I saw somethin’ odd at 2:15 sharp. A sleek little dinghy slid right under the pier pilings with its running lights off—then zoomed back toward Marina Slip 4B!'
-    });
-    return;
-  }
-
-  if (npc.id === 'victor') {
-    openDialogue({
-      speaker: npc.name,
-      role: npc.role,
-      avatar: npc.avatar,
-      text: state.activeChar === 'gus'
-        ? 'Excuse me—why are you sniffing my lapel?! Yes, it is limited-edition Tahitian sandalwood. And no, I have never dropped a marina keycard on the beach!'
-        : 'I’m a victim here! I was right here at Harbor Breeze Cafe taking a crucial call between 2:10 and 2:25. Stop poking around my patio table!'
-    });
   }
 }
 
@@ -885,7 +989,8 @@ function isAnyModalOpen() {
     !document.getElementById('victoryOverlay').classList.contains('hidden') ||
     !document.getElementById('helpOverlay').classList.contains('hidden') ||
     !document.getElementById('pauseOverlay').classList.contains('hidden') ||
-    !document.getElementById('settingsOverlay').classList.contains('hidden')
+    !document.getElementById('settingsOverlay').classList.contains('hidden') ||
+    (typeof interrogation !== 'undefined' && interrogation.isOpen)
   );
 }
 
@@ -897,8 +1002,9 @@ function closeAllModals() {
 
 function openBoard() {
   closeAllModals();
-  renderBoard();
   document.getElementById('boardOverlay').classList.remove('hidden');
+  renderBoard();
+  requestAnimationFrame(() => corkboard.fit());
 }
 
 function toggleAbility() {
@@ -983,7 +1089,9 @@ input.on('ability', () => playable() && toggleAbility());
 input.on('switch', () => playable() && switchPartner());
 input.on('board', () => {
   if (!playable() || state.dialogueOpen) return;
-  toggleOverlay('boardOverlay', renderBoard);
+  const el = document.getElementById('boardOverlay');
+  if (el.classList.contains('hidden')) openBoard();
+  else el.classList.add('hidden');
 });
 input.on('memory', () => {
   if (!playable() || state.dialogueOpen) return;
@@ -1010,6 +1118,12 @@ input.on('back', () => {
   }
   if (menus.isSettingsOpen()) return menus.closeSettings();
   if (state.paused) return resumeGame();
+  if (interrogation.isOpen) {
+    const picker = document.getElementById('ixPicker');
+    if (!picker.classList.contains('hidden')) picker.classList.add('hidden');
+    else interrogation.close('left');
+    return;
+  }
   const overlayOpen = ['visionOverlay', 'boardOverlay', 'helpOverlay', 'mapOverlay'].some(
     (id) => !document.getElementById(id).classList.contains('hidden')
   );
@@ -1173,7 +1287,6 @@ document.getElementById('switchBtn').onclick = switchPartner;
 document.getElementById('visionBtn').onclick = toggleAbility;
 document.getElementById('boardBtn').onclick = openBoard;
 document.getElementById('closeBoard').onclick = () => document.getElementById('boardOverlay').classList.add('hidden');
-document.getElementById('btnLinkClues').onclick = tryConnectClues;
 document.getElementById('btnStartReveal').onclick = startPsychicReveal;
 document.getElementById('memoryBtn').onclick = () => {
   closeAllModals();
@@ -1387,6 +1500,20 @@ function updateCamera() {
     return;
   }
 
+  // Cinematic overrides: reveal camera cuts and the interrogation two-shot
+  if (state.cinematic) {
+    if (state.cinematic.snap) {
+      camera.position.copy(state.cinematic.pos);
+      state.cinematic.snap = false;
+    } else camera.position.lerp(state.cinematic.pos, 0.08);
+    camera.lookAt(state.cinematic.look);
+    return;
+  }
+  if (interrogation.isOpen) {
+    camera.position.lerp(interrogation.shot.pos, settings.reduceMotion ? 1 : 0.1);
+    camera.lookAt(interrogation.shot.look);
+    return;
+  }
   const target = getActiveActor();
   // Right stick orbit (gamepad)
   if (input.look.x || input.look.y) {
@@ -1454,6 +1581,7 @@ function animate() {
       }
     });
   }
+  interrogation.update(dt, elapsed);
   const reached = sniffer.update(dt, elapsed, actorPos);
   if (reached) {
     notebook.nb.trails.add(reached.id);
@@ -1509,7 +1637,7 @@ watchContextLoss(canvas, {
 
 // Test hooks for headless screenshots (tools/render) and debugging. Only with ?debug=1.
 if (/[?&]debug=1/.test(location.search)) {
-  window.__psychDebug = { renderer, scene, vision, sniffer, notebook, toScreen, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
+  window.__psychDebug = { renderer, scene, vision, sniffer, notebook, toScreen, interrogation, corkboard, NPCS, renderBoard, computeRank, state, camera, atmosphere, car, world, settings, postfx, getActiveActor, beginPlay };
 }
 
 updateHUD();

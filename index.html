@@ -218,30 +218,68 @@
           </div>
         </div>
 
-        <div class="board-layout">
-          <div class="board-column">
-            <h3>DISCOVERED EVIDENCE <small>(Select 2 clues to connect)</small></h3>
-            <div id="boardCluesList" class="board-clues-grid"></div>
-            <div class="board-connect-bar">
-              <div id="selectedPairInfo" class="selected-pair">Pick two related clues to link a theory…</div>
-              <button id="btnLinkClues" class="btn-yellow" disabled>CONNECT CLUES</button>
+        <div class="cork-layout">
+          <div class="corkboard" id="corkboard" aria-label="Corkboard. Drag a card onto another to connect them, or tap two cards.">
+            <div class="cork-inner">
+              <svg class="cork-strings" viewBox="0 0 1000 640" width="1000" height="640" aria-hidden="true"></svg>
             </div>
+            <div class="cork-tools">
+              <button id="corkZoomOut" aria-label="Zoom out">−</button>
+              <button id="corkFit" aria-label="Fit board">⤢</button>
+              <button id="corkZoomIn" aria-label="Zoom in">+</button>
+            </div>
+            <div class="cork-hint" id="corkHint">Drag a card onto another to test a theory, or tap two cards.</div>
           </div>
 
-          <div class="board-column deductions-col">
-            <h3>SOLVED DEDUCTIONS</h3>
+          <div class="cork-side">
+            <h3>THEORIES</h3>
             <div id="deductionsList" class="deductions-list"></div>
-
-            <div class="suspects-box">
-              <h4>KEY SUSPECTS</h4>
-              <div id="suspectsList" class="suspects-mini"></div>
-            </div>
-
             <button id="btnStartReveal" class="btn-reveal hidden">
               ⚡ READY FOR THE PSYCHIC REVEAL! (Go to S.B.P.D. or Click)
             </button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Interrogation (talk to a suspect) -->
+    <div id="interrogation" class="interrogation hidden" role="dialog" aria-modal="true" aria-labelledby="ixName">
+      <div class="letterbox top"></div>
+      <div class="letterbox bottom"></div>
+      <div class="ix-panel panel">
+        <div class="ix-head">
+          <div class="dialogue-avatar" id="ixAvatar">V</div>
+          <div class="ix-who">
+            <div class="eyebrow">INTERROGATION</div>
+            <strong id="ixName">SUSPECT</strong>
+            <small id="ixRole"></small>
+          </div>
+          <div class="ix-meters">
+            <span class="ix-label">NERVES</span>
+            <div class="ix-stress-track"><div id="ixStress"></div></div>
+            <span class="ix-label">WRONG PRESENTS <b id="ixStrikes">○○○</b></span>
+          </div>
+        </div>
+        <div class="ix-statement-row">
+          <span class="ix-index" id="ixIndex">STATEMENT 1 / 3</span>
+          <span id="ixLieTag" class="ix-tag"></span>
+        </div>
+        <p id="ixStatement" class="ix-statement"></p>
+        <p id="ixReply" class="ix-reply hidden"></p>
+        <div class="ix-actions">
+          <button id="ixQuestion" class="btn-secondary-lg">NEXT QUESTION</button>
+          <button id="ixPress" class="btn-secondary-lg">PRESS</button>
+          <button id="ixPresent" class="btn-primary-lg">PRESENT EVIDENCE</button>
+          <button id="ixGus" class="btn-secondary-lg gus">GUS CUTS IN</button>
+          <button id="ixLeave" class="btn-secondary-lg">LEAVE</button>
+        </div>
+      </div>
+      <div id="ixPicker" class="ix-picker panel hidden">
+        <div class="modal-header">
+          <div><div class="eyebrow">PRESENT EVIDENCE</div><h2>Which card proves it?</h2></div>
+          <button id="ixPickerClose" class="close-x" aria-label="Close">✕</button>
+        </div>
+        <div id="ixPickerGrid" class="ix-picker-grid"></div>
       </div>
     </div>
 
@@ -271,8 +309,9 @@
           <div class="v-stat"><span class="v-label">DETECTIVE GRADE</span><strong id="vGrade">S</strong></div>
           <div class="v-stat"><span class="v-label">CLUES FOUND</span><strong id="vClues">6 / 6</strong></div>
           <div class="v-stat"><span class="v-label">PINEAPPLES</span><strong id="vPineapples">0 / 5</strong></div>
-          <div class="v-stat"><span class="v-label">PSYCHIC ACCURACY</span><strong id="vAccuracy">100%</strong></div>
+          <div class="v-stat"><span class="v-label">LIES CAUGHT</span><strong id="vAccuracy">100%</strong></div>
         </div>
+        <div class="rank-breakdown" id="rankBreakdown"></div>
         <div class="victory-actions">
           <button id="btnFreeRoam" class="btn-primary-lg">CONTINUE FREE ROAM (FIND PINEAPPLES)</button>
           <button id="btnReplayCase" class="btn-secondary-lg">REPLAY CASE FROM START</button>
@@ -327,10 +366,10 @@
       <div class="help-grid">
         <div><kbd>W A S D</kbd><b>Move / Drive</b><small>Walk Santa Barbara or cruise &amp; drift in the Blueberry.</small></div>
         <div><kbd>Mouse</kbd><b>Orbit &amp; Zoom</b><small>Click-drag to orbit camera, scroll wheel to zoom.</small></div>
-        <div><kbd>E</kbd><b>Interact</b><small>Examine clues, question suspects, grab pineapples, enter car.</small></div>
+        <div><kbd>E</kbd><b>Interact</b><small>Examine clues, grab pineapples, enter the car. Near Victor, Marina or Sal it starts an interrogation: Question, Press, or Present Evidence to catch a lie.</small></div>
         <div><kbd>V</kbd><b>Special Ability</b><small>Shawn's Vision replays 2:10–2:25 as holograms; tap a glint to snap a Polaroid. Gus's Super Sniffer shows scent ribbons to follow.</small></div>
         <div><kbd>TAB</kbd><b>Switch Partner</b><small>Swap between Shawn &amp; Gus anytime—your partner follows automatically.</small></div>
-        <div><kbd>B</kbd><b>Evidence Board</b><small>Connect discovered clues with red string to unlock the Psychic Reveal.</small></div>
+        <div><kbd>B</kbd><b>Evidence Board</b><small>Drag one Polaroid onto another (or tap two) to tie red string. Solve the 3 core theories to unlock the Psychic Reveal.</small></div>
         <div><kbd>H / SPC</kbd><b>Car Controls</b><small>Honk the Blueberry's horn (H) or handbrake drift (Space) while driving.</small></div>
         <div><kbd>T / M / R</kbd><b>World &amp; Logs</b><small>Skip ahead in the day (T), open the Map (M), or the Case Notebook (R).</small></div>
         <div><kbd>P / ESC</kbd><b>Pause &amp; Settings</b><small>Pause any time. Settings has graphics quality, music and SFX volume, reduce motion and haptics.</small></div>

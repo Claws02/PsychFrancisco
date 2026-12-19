@@ -8,8 +8,8 @@ Status key: ✅ merged-ready (PR open) · ⏳ next · ○ planned
 | 1 | Foundation: engine module, pause + settings, quality presets, gamepad, touch layout, safe areas, WebGL fallback, crash banner, v3 saves, docs, smoke tests | 8 (partly 1) | ✅ PR #1 |
 | 2 | Visuals: canvas PBR textures, GLSL ocean with foam + depth colour, sky dome with sun/moon/clouds, 4 time-of-day states with smooth transitions + streetlights/windows/headlights, EffectComposer (bloom + vision vignette/chromatic aberration) on the quality toggle, InstancedMesh props, spatial-grid collision | 1 | ✅ PR #2 |
 | 3 | Shawn's Vision (freeze-frame zoom, desaturate, holographic memory echoes, 2:10–2:25 PM timeline scrubber, raycast micro-clues, Polaroid snapshots) and Gus's Sniffer (3D ribbon scent trails by scent type, Gus-only deductions) | 3 | ✅ PR #3 |
-| 4 | Drag-and-drop corkboard with live Polaroids and SVG red string; interrogation two-shot (Question / Press / Present evidence, nervous tells, Gus lines); theatrical reveal with camera cuts and S+ to C rank | 4 | ⏳ |
-| 5 | Districts: Stearns Wharf, Marina + slips, West Beach + lifeguard tower, Harbor Breeze Cafe, State Street, Lighthouse overlook hill, Psych Agency, S.B.P.D. Interiors by door fade: Psych office, S.B.P.D. bullpen + interrogation room, cafe | 2 | ○ |
+| 4 | Drag-and-drop corkboard with live Polaroids and SVG red string; interrogation two-shot (Question / Press / Present evidence, nervous tells, Gus lines); theatrical reveal with camera cuts and S+ to C rank | 4 | ✅ PR #4 |
+| 5 | Districts: Stearns Wharf, Marina + slips, West Beach + lifeguard tower, Harbor Breeze Cafe, State Street, Lighthouse overlook hill, Psych Agency, S.B.P.D. Interiors by door fade: Psych office, S.B.P.D. bullpen + interrogation room, cafe | 2 | ⏳ |
 | 6 | Episodes 02 and 03, filing-cabinet episode select with per-episode saves, 15 golden pineapples + shelf, Blueberry checkpoint runs and smoothie deliveries with local best times, context banter; dialogue moved to `{cast}` templates | 5 | ○ |
 | 7 | Blueberry: suspension tilt, skid marks, drift smoke, reverse/brake/headlights, 3-station procedural radio (Q). City AI: pedestrians that sidestep, joggers, gulls, sailboats, patrol cruisers with lightbars | 6 | ○ |
 | 8 | Adaptive music stems (explore / cruise / focus / interrogation / reveal), surface footsteps, surf, gulls, engine revs, shutter; final baseline audit; release zip | 7, 8 | ○ |
@@ -61,3 +61,17 @@ Done:
 - Smoke test `scenarios/vision.mjs`: 14 checks (tap a micro-clue, Polaroid, scrub to 2:16, sniffer chip, trail end, notebook, save).
 
 Next (phase 4): drag-and-drop corkboard that shows these Polaroids with SVG red string, interrogations with Present Evidence from the notebook, and the reveal with S+ to C rank (micro-clues, trails and timeline count toward thoroughness).
+
+### Phase 4: Corkboard, interrogations, reveal (Dec 19, 2026)
+Done:
+- `js/corkboard.js` (B): a pannable, zoomable 1000×640 cork board. Every piece of evidence is a Polaroid card (clues, micro-clues, followed scent trails, timeline moments). Drag a card onto another, or tap one then another, to tie red string (SVG). A correct pair pins a theory card; a wrong pair shakes. Card layout is saved per episode. Fit / zoom buttons for the phone.
+- Deductions: the 3 core ones plus 3 bonus theories that need Vision and Sniffer finds (alibi hole, cold espresso, sandalwood trail).
+- `js/interrogation.js`: walk up to Victor, Marina or Sal and press E. Close two-shot over your shoulder with a letterbox. Question moves to the next statement, Press pushes for detail and shows tells (eyes darting, arms tensing, sweat), Present Evidence opens your notebook cards. The right card on a lie catches it; the wrong one is a strike (3 and they clam up). Gus can cut in once.
+- Reveal: staged on the S.B.P.D. front steps with four camera cuts (wide, Vick, Shawn's psychic pose, Victor). The station officers now stand out front instead of behind the building.
+- Rank S+ / S / A / B / C from thoroughness 40%, interrogation 30%, reveal 20%, pineapples 10%, with a bar breakdown on the results screen.
+- Music stings for tension, lie caught, deduction and reveal.
+- Smoke test `scenarios/cases.mjs`: 17 checks (drag/tap connect, wrong pair, bonus theory, interrogation catch/strike/exit, reveal cinematic, rank math S+ and C).
+
+Next (phase 5): districts and interiors. The reveal moves into the S.B.P.D. bullpen and interrogations into the interrogation room once those exist.
+
+Follow-ups noticed: the S.B.P.D. front apron is grass (phase 5 gives it a plaza and steps); the reveal's last choice step re-uses the Shawn close-up.

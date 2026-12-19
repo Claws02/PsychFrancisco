@@ -147,6 +147,27 @@ export class AudioEngine {
     this.playTone(210, 0.16, 'sawtooth', 0.05, 155);
   }
 
+  // Short musical stings for story beats (played on the music bus so the music slider controls them).
+  playSting(kind = 'deduction') {
+    if (!this.enabled || !this.ctx) return;
+    const bus = this.musicBus;
+    const chord = (notes, dur, type, vol, delay = 0) =>
+      setTimeout(() => notes.forEach((n) => this.playTone(n, dur, type, vol, null, bus)), delay);
+    if (kind === 'tension') {
+      chord([110, 116.54], 1.4, 'sawtooth', 0.03);
+      chord([220, 233.08], 1.1, 'triangle', 0.025, 450);
+    } else if (kind === 'caught') {
+      chord([523.25, 659.25, 783.99], 0.45, 'square', 0.03);
+      chord([1046.5], 0.5, 'triangle', 0.045, 140);
+    } else if (kind === 'reveal') {
+      chord([146.83, 174.61, 220], 0.9, 'sawtooth', 0.035);
+      chord([196, 246.94, 293.66], 0.9, 'sawtooth', 0.035, 650);
+      chord([261.63, 329.63, 392, 523.25], 1.4, 'triangle', 0.05, 1300);
+    } else {
+      [392, 493.88, 587.33, 783.99].forEach((n, i) => setTimeout(() => this.playTone(n, 0.28, 'triangle', 0.05, null, bus), i * 85));
+    }
+  }
+
   // Instant-camera shutter: bright click, then a short motor whirr.
   playCamera() {
     if (!this.enabled || !this.ctx) return;
